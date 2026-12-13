@@ -57,6 +57,15 @@ export function cullZone(root: Object3D, x: number, z: number, quality: Graphics
   }
 }
 
+/** Show every chunk. Used for scripted aerial shots that sit outside the play cull radius. */
+export function revealZone(root: Object3D): void {
+  for (const child of root.children) {
+    const chunks = child.userData.chunks as ChunkRec[] | undefined;
+    if (!chunks) continue;
+    for (const rec of chunks) rec.mesh.visible = true;
+  }
+}
+
 export type BoxPart = {
   core: boolean;
   mat: MatId;

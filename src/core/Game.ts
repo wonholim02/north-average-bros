@@ -32,7 +32,7 @@ import { FEATURE_EXPANDED_WORLD } from '../world/flags';
 import { createProps } from '../world/props';
 import { PhotorealisticTilesLayer } from '../world/PhotorealisticTilesLayer';
 import { buildInteriors, type InteriorRoom } from '../world/interiors';
-import { cullRadius, cullZone, type GraphicsQuality } from '../world/geom';
+import { cullRadius, cullZone, revealZone, type GraphicsQuality } from '../world/geom';
 import { Npcs } from '../world/Npcs';
 import { AIRPORTS, otherAirports } from '../world/airports';
 import type { AirportId, ZoneBuild, ZoneId } from '../world/types';
@@ -248,7 +248,12 @@ export class Game {
     if (!this.ready) return;
     const dt = Math.min(this.clock.getDelta(), 0.05);
     const input = this.input.consume();
-    if (input.moveX || input.moveY || input.lookX || input.lookY) this.scripted = false;
+    if (input.moveX || input.moveY || input.lookX || input.lookY) {
+      if (this.scripted) {
+        this.scripted = false;
+        this.fitFog();
+      }
+    }
     if (input.attackDown || input.actionDown || input.interactDown || input.moveY) this.audio.unlock();
 
     if (this.flight) {
@@ -513,7 +518,13 @@ export class Game {
     const tilesOn = this.zoneId === 'atlanta' && inCore(here.x, here.z);
     this.tiles.update(this.camera, this.renderer, tilesOn);
     if (atlanta) atlanta.build.core.visible = !(tilesOn && this.tiles.covering);
-    cullZone(this.active.build.root, here.x, here.z, this.quality);
+    if (this.scripted) {
+      this.fog.near = 2800;
+      this.fog.far = 8000;
+      revealZone(this.active.build.root);
+    } else {
+      cullZone(this.active.build.root, here.x, here.z, this.quality);
+    }
     this.updateInteriors(here.x, here.z);
     this.renderer.render(this.scene, this.camera);
   }

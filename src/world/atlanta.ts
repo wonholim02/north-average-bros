@@ -15,6 +15,7 @@ import {
 import { A, CORE, inCore, ll } from '../core/Coordinates';
 import { fieldTexture, type MaterialLib } from '../core/Materials';
 import { rng } from '../core/math';
+import { fillCampus } from './campusFill';
 import { addGround, placeJet, placeSign } from './dress';
 import { Builder } from './geom';
 import { plantLine, scatter, type PropKit } from './props';
@@ -60,10 +61,10 @@ export function buildAtlanta(mats: MaterialLib, props: PropKit): ZoneBuild {
   const fifthZ = ll(33.77645, -84.3948).z;
   const tenthZ = ll(33.78105, -84.3948).z;
   const hx = (z: number) => closestX(hwy, z);
-  const west = A.crc.x - 55;
-  const east = Math.max(ll(33.773, -84.39155).x, A.bobbyDodd.x) + 70;
+  const west = ll(33.776, -84.4082).x;
+  const east = ll(33.774, -84.3886).x;
   const south = naZ + 48;
-  const north = tenthZ - 24;
+  const north = ll(33.7822, -84.3948).z - 28;
   if (!FEATURE_EXPANDED_WORLD) {
     addGround(b.core, west - 8, north - 8, east + 8, south + 8, mats.grass);
     campusFence(b, west, east, south, north);
@@ -138,6 +139,7 @@ export function buildAtlanta(mats: MaterialLib, props: PropKit): ZoneBuild {
     airport(b, mats);
   }
   campusDetail(b);
+  fillCampus(b, roads, markers, rand);
 
   const avoid = [
     { ...A.techTower, r: 34 },
@@ -211,6 +213,9 @@ export function buildAtlanta(mats: MaterialLib, props: PropKit): ZoneBuild {
         : []),
       { x: A.techTower.x, z: A.techTower.z + 30, name: 'Tech Tower', line: 'Tech Tower — the Hill overlooks Harrison Square.' },
       { x: A.clough.x, z: A.clough.z + 36, name: 'Clough', line: 'Clough Commons — press Q to enter the atrium.' },
+      { x: ll(33.7785, -84.3995).x, z: ll(33.7785, -84.3995).z, name: 'Kendeda', line: 'Kendeda — the living building’s timber canopy hangs over Ferst Drive.' },
+      { x: ll(33.78055, -84.3927).x, z: ll(33.78055, -84.3927).z, name: 'McCamish', line: 'McCamish Pavilion — the round dome at 10th and Fowler.' },
+      { x: ll(33.7737, -84.39005).x, z: ll(33.7737, -84.39005).z, name: 'Brittain', line: 'Brittain Dining Hall — freshman quad, east of Techwood.' },
     ],
     teslas: [
       { x: A.techTower.x + 24, z: A.techTower.z + 72, yaw: -Math.PI / 2, style: 'sedan', color: 0xf4f1ea },
