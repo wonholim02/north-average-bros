@@ -303,6 +303,27 @@ function westCampus(b: Builder, markers: Marker[], avoid: Avoid[]): void {
   mark(markers, westVillage, 'West Village');
   placeSign(b.core, 'WEST VILLAGE', westVillage.x, 6.4, westVillage.z + 12, 0, 9, 1.05, GOLD, NAVY);
 
+  const zbar = block(b, 33.77815, -84.40595, 30, 16, 12, 'brickDark');
+  b.box(true, 'pane', 22, 6, 0.1, zbar.x, 5.2, zbar.z + 8.4);
+  note(avoid, zbar, 18);
+  mark(markers, zbar, 'Zbar Hall');
+  placeSign(b.core, 'ZBAR HALL', zbar.x, 8.2, zbar.z + 9, 0, 8, 1.05, '#f7f4ee', '#6e322c');
+
+  const centerNorth = block(b, 33.77855, -84.40435, 26, 14, 11, 'brick');
+  const centerSouth = block(b, 33.77755, -84.4047, 26, 14, 11, 'brick');
+  note(avoid, centerNorth, 16);
+  note(avoid, centerSouth, 16);
+  mark(markers, { x: (centerNorth.x + centerSouth.x) / 2, z: (centerNorth.z + centerSouth.z) / 2 }, 'Center Street Apt');
+  placeSign(b.core, 'CENTER STREET', centerNorth.x, 7.2, centerNorth.z + 8, 0, 8, 1, GOLD, NAVY);
+  placeSign(b.core, 'CENTER STREET', centerSouth.x, 7.2, centerSouth.z + 8, 0, 8, 1, GOLD, NAVY);
+
+  const gtpd = block(b, 33.7785, -84.40215, 20, 14, 8, 'brick');
+  b.box(true, 'trim', 20.4, 1.1, 14.4, gtpd.x, 8.4, gtpd.z);
+  b.box(true, 'gold', 3.2, 3.2, 0.2, gtpd.x, 4.2, gtpd.z + 7.2);
+  note(avoid, gtpd, 14);
+  mark(markers, gtpd, 'GTPD');
+  placeSign(b.core, 'GTPD', gtpd.x, 6.2, gtpd.z + 7.6, 0, 6, 1.15, '#f0d78c', '#003057');
+
   const curran = deck(b, 33.77655, -84.4057, 46, 32, 5);
   note(avoid, curran, 26);
   mark(markers, curran, 'Curran Deck');
@@ -405,6 +426,12 @@ function northCentral(b: Builder, markers: Marker[], avoid: Avoid[], rand: () =>
   note(avoid, callaway, 20);
   mark(markers, crb, 'Centennial');
   mark(markers, ebb, 'EBB');
+  const bio = ll(33.77885, -84.39655);
+  b.box(true, 'paver', 18, 0.06, 16, bio.x, 0.08, bio.z);
+  b.box(true, 'grass', 10, 0.05, 8, bio.x, 0.1, bio.z);
+  note(avoid, bio, 12);
+  mark(markers, bio, 'BioQuad');
+  placeSign(b.core, 'BIOTECH QUAD', bio.x, 2.4, bio.z + 9, 0, 8, 1.05, '#f7f4ee', '#1d4a32');
   mark(markers, howey, 'Howey');
   mark(markers, mrdc, 'MRDC');
   mark(markers, callaway, 'Callaway');
@@ -418,6 +445,12 @@ function northCentral(b: Builder, markers: Marker[], avoid: Avoid[], rand: () =>
   mark(markers, whitaker, 'Whitaker');
   mark(markers, mse, 'MS&E');
   mark(markers, ford, 'Ford ES&T');
+  const coc = block(b, 33.77735, -84.39535, 22, 16, 16, 'glass');
+  b.box(true, 'brick', 22.4, 2.2, 16.4, coc.x, 15.2, coc.z);
+  b.box(true, 'gold', 14, 0.35, 0.2, coc.x, 12.4, coc.z + 8.3);
+  note(avoid, coc, 16);
+  mark(markers, coc, 'CoC');
+  placeSign(b.core, 'COLLEGE OF COMPUTING', coc.x, 9.4, coc.z + 8.6, 0, 12, 1.05, '#f0d78c', '#003057');
 
   const house = ll(33.7802, -84.39495);
   mass(b, house.x, house.z, 16, 12, 7, 'marble');
@@ -447,7 +480,7 @@ function northEast(b: Builder, markers: Marker[], avoid: Avoid[]): void {
 
   const chandler = diamond(b, 33.77615, -84.3905, 1, 0.4);
   note(avoid, chandler, 46);
-  mark(markers, chandler, 'Russ Chandler');
+  mark(markers, chandler, 'Baseball Field');
   placeSign(b.core, 'RUSS CHANDLER', chandler.x, 4.2, chandler.z + 36, 0.4, 9, 1.15, NAVY, GOLD);
 
   const byers = block(b, 33.77685, -84.39175, 36, 22, 10, 'trim');
@@ -523,7 +556,7 @@ function academicCore(b: Builder, markers: Marker[], avoid: Avoid[]): void {
     [33.77495, -84.3988, 40, 24, 12, 'brick', 'Ferst Center'],
     [33.77465, -84.3981, 26, 16, 11, 'concrete', 'Smithgall'],
     [33.77435, -84.3992, 32, 18, 10, 'trim', 'Exhibition Hall'],
-    [33.7758, -84.4012, 48, 26, 14, 'concrete', 'Instructional Ctr'],
+    [33.7758, -84.4012, 48, 26, 14, 'concrete', 'Instructional Center'],
     [33.77535, -84.4022, 40, 22, 13, 'brick', 'Groseclose'],
     [33.77515, -84.4017, 22, 14, 10, 'brickDark', 'ISyE Annex'],
   ];
@@ -540,6 +573,10 @@ function academicCore(b: Builder, markers: Marker[], avoid: Avoid[]): void {
   note(avoid, whistle, 12);
   mark(markers, whistle, 'Holland Whistle');
 
+  const icSign = ll(33.7758, -84.4012);
+  placeSign(b.core, 'INSTRUCTIONAL CENTER', icSign.x, 7.2, icSign.z + 16, 0, 12, 1.05, '#f7f4ee', '#2a3036');
+  const exhibit = ll(33.77435, -84.3992);
+  placeSign(b.core, 'EXHIBITION HALL', exhibit.x, 6.2, exhibit.z + 12, 0, 10, 1.05, GOLD, NAVY);
   placeSign(b.core, 'SKILES', A.skiles.x, 8, A.skiles.z + 24, 0, 6, 1.1, '#f4efe4', '#6e322c');
   placeSign(b.core, 'FERST CENTER', ll(33.77495, -84.3988).x, 7, ll(33.77495, -84.3988).z + 14, 0, 8, 1.1, GOLD, NAVY);
 }

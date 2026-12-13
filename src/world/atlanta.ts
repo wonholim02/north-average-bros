@@ -17,6 +17,7 @@ import { fieldTexture, type MaterialLib } from '../core/Materials';
 import { rng } from '../core/math';
 import { fillCampus } from './campusFill';
 import { compactCampusZone } from './compact';
+import { GT_LANDMARK_NAMES, area2DeckAt, studentCenterAt } from './gtLandmarks';
 import { addCampusPad, addGround, placeJet, placeSign } from './dress';
 import { Builder } from './geom';
 import { plantLine, scatter, type PropKit } from './props';
@@ -144,10 +145,19 @@ export function buildAtlanta(mats: MaterialLib, props: PropKit): ZoneBuild {
   mark(A.bobbyDodd.x, A.bobbyDodd.z, 'Bobby Dodd');
   mark(A.clough.x, A.clough.z, 'CULC');
   mark(A.klaus.x, A.klaus.z, 'Klaus');
-  mark(A.library.x, A.library.z, 'Library');
+  mark(A.library.x, A.library.z, 'Price Gilbert');
+  mark(A.crosland.x, A.crosland.z, 'Crosland');
   mark(A.skiles.x, A.skiles.z, 'Skiles');
   mark(A.crc.x, A.crc.z, 'CRC');
-  mark((A.clough.x + A.library.x) / 2 + 18, (A.clough.z + A.library.z) / 2 + 50, 'Campanile');
+  const student = studentCenterAt();
+  const area2 = area2DeckAt();
+  mark(student.x, student.z, 'Student Center');
+  mark(area2.x, area2.z, 'Area 2 Deck');
+  plots.push({ x: student.x, z: student.z, w: 58, d: 36, kind: 'building', label: 'Student Center' });
+  plots.push({ x: area2.x, z: area2.z, w: 36, d: 24, kind: 'building', label: 'Area 2 Deck' });
+  for (const marker of markers) {
+    if (GT_LANDMARK_NAMES.has(marker.label)) marker.priority = true;
+  }
   if (FEATURE_EXPANDED_WORLD) {
     mark(A.paloma1.x, A.paloma1.z, 'Paloma');
     mark(A.scheller.x, A.scheller.z, 'Tech Square');
@@ -978,14 +988,36 @@ function studentCenter(b: Builder, x: number, z: number): void {
   }
 }
 
+function area2Deck(b: Builder, x: number, z: number): void {
+  const w = 34;
+  const d = 22;
+  const levels = 4;
+  const levelH = 3.05;
+  const top = levels * levelH;
+  for (let i = 0; i < levels; i++) b.box(true, 'concrete', w, 0.28, d, x, 0.22 + i * levelH, z);
+  for (const [sx, sz] of [
+    [-1, -1],
+    [1, -1],
+    [-1, 1],
+    [1, 1],
+    [0, -1],
+    [0, 1],
+  ] as const) {
+    b.box(true, 'concrete', 0.7, top, 0.7, x + sx * (w / 2 - 1.3), top / 2, z + sz * (d / 2 - 1.3));
+  }
+  b.colliders.push({ x, y: top / 2, z, hx: w / 2, hy: top / 2, hz: d / 2, rx: 0, ry: 0, rz: 0 });
+  for (let i = -4; i <= 4; i++) b.box(true, 'lineWhite', 0.1, 0.03, d * 0.86, x + i * 3.1, 0.16, z);
+  placeSign(b.core, 'AREA 2  ·  W02', x, 4.4, z + d / 2 + 0.3, 0, 10, 1.15, '#f0d78c', '#003057');
+}
+
 function campusDetail(b: Builder): void {
   const hill = A.techTower;
   b.box(true, 'grass', 26, 0.16, 8, hill.x, 0.1, hill.z + 28);
   b.box(true, 'grass', 20, 0.18, 6, hill.x, 0.22, hill.z + 22);
   b.box(true, 'stone', 14, 0.14, 5, hill.x, 0.32, hill.z + 18);
-  const scX = (A.clough.x + A.library.x) / 2 + 26;
-  const scZ = (A.clough.z + A.library.z) / 2 + 46;
-  studentCenter(b, scX, scZ);
+  const sc = studentCenterAt();
+  studentCenter(b, sc.x, sc.z);
+  area2Deck(b, area2DeckAt().x, area2DeckAt().z);
   b.box(true, 'brick', 28, 14, 18, A.skiles.x + 36, 7, A.skiles.z - 8, {}, true);
   b.box(true, 'concrete', 30, 1, 20, A.skiles.x + 36, 14.6, A.skiles.z - 8);
   placeSign(b.core, 'VAN LEER', A.skiles.x + 36, 6, A.skiles.z + 4, 0, 6, 1.1, '#f4efe4', '#6e322c');

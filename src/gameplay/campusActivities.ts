@@ -9,6 +9,7 @@ import {
 } from 'three';
 import { A, ll } from '../core/Coordinates';
 import { CAMPUS_SCALE, FEATURE_EXPANDED_WORLD } from '../world/flags';
+import { gtLandmarks } from '../world/gtLandmarks';
 
 export type Waypoint = { x: number; z: number };
 
@@ -30,22 +31,14 @@ function scaled(x: number, z: number): { x: number; z: number } {
 }
 
 function landmarks(): Landmark[] {
-  const camp = scaled((A.clough.x + A.library.x) / 2 + 18, (A.clough.z + A.library.z) / 2 + 50);
-  const list: [string, string, { x: number; z: number }, number][] = [
-    ['tower', 'Tech Tower', scaled(A.techTower.x, A.techTower.z), 46],
-    ['dodd', 'Bobby Dodd', scaled(A.bobbyDodd.x, A.bobbyDodd.z), 55],
-    ['culc', 'CULC', scaled(A.clough.x, A.clough.z), 36],
-    ['campanile', 'Campanile', camp, 28],
-    ['klaus', 'Klaus', scaled(A.klaus.x, A.klaus.z), 48],
-    ['crc', 'CRC', scaled(A.crc.x, A.crc.z), 42],
-    ['west', 'West Village', gp(33.77935, -84.40455), 30],
-    ['mccamish', 'McCamish', gp(33.78055, -84.39275), 34],
-    ['eco', 'Eco-Commons', gp(33.77815, -84.40155), 32],
-    ['kendeda', 'Kendeda', gp(33.7785, -84.3995), 28],
-    ['library', 'Price Gilbert', scaled(A.library.x, A.library.z), 30],
-    ['skiles', 'Skiles', scaled(A.skiles.x, A.skiles.z), 28],
-  ];
-  return list.map(([id, name, p, r]) => ({ id, name, x: p.x, z: p.z, r }));
+  const s = S();
+  return gtLandmarks().map((item) => ({
+    id: item.id,
+    name: item.name,
+    x: item.x * s,
+    z: item.z * s,
+    r: item.r,
+  }));
 }
 
 function coinSpots(): { x: number; z: number }[] {

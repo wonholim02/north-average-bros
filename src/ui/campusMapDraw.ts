@@ -80,25 +80,48 @@ export function drawCampusScene(
     ctx.textAlign = 'center';
     ctx.textBaseline = 'bottom';
     const drawn: { x: number; y: number; w: number }[] = [];
-    const labelOf = (x: number, z: number, text: string, size: number) => {
+    const overlaps = (x: number, y: number, w: number, size: number) =>
+      drawn.some((d) => Math.abs(d.x - x) < (d.w + w) / 2 + 8 && Math.abs(d.y - y) < size + 5);
+    const labelOf = (x: number, z: number, text: string, size: number, force: boolean) => {
       const p = project(x, z);
-      if (p.x < 12 || p.y < 18 || p.x > width - 12 || p.y > height - 12) return;
+      if (p.x < 8 || p.y < 16 || p.x > width - 8 || p.y > height - 8) return;
       ctx.font = `700 ${size}px "Segoe UI", sans-serif`;
       const w = ctx.measureText(text).width;
-      if (drawn.some((d) => Math.abs(d.x - p.x) < (d.w + w) / 2 + 8 && Math.abs(d.y - p.y) < size + 6)) return;
-      drawn.push({ x: p.x, y: p.y, w });
+      const spots: [number, number][] = [[0, 0]];
+      if (force) {
+        for (let ring = 1; ring <= 7; ring++) {
+          spots.push([0, -ring * 14], [0, ring * 14], [ring * 28, -6], [-ring * 28, -6]);
+        }
+      }
+      let sx = p.x;
+      let sy = p.y;
+      let placed = false;
+      for (const [dx, dy] of spots) {
+        if (overlaps(p.x + dx, p.y + dy, w, size)) continue;
+        sx = p.x + dx;
+        sy = p.y + dy;
+        placed = true;
+        break;
+      }
+      if (!placed) return;
+      drawn.push({ x: sx, y: sy, w });
       ctx.lineWidth = 3;
-      ctx.strokeStyle = 'rgba(8, 24, 18, 0.88)';
-      ctx.strokeText(text, p.x, p.y - 5);
-      ctx.fillStyle = '#f7f3ea';
-      ctx.fillText(text, p.x, p.y - 5);
+      ctx.strokeStyle = 'rgba(8, 24, 18, 0.92)';
+      ctx.strokeText(text, sx, sy - 4);
+      ctx.fillStyle = force ? '#f0d78c' : '#f7f3ea';
+      ctx.fillText(text, sx, sy - 4);
     };
-    for (const plot of state.plots) {
-      if (plot.label) labelOf(plot.x, plot.z, plot.label, opt.circular ? 10 : 13);
+    const markers = state.markers.filter((marker) => FEATURE_EXPANDED_WORLD || !OFF_CAMPUS.has(marker.label));
+    for (const marker of markers) {
+      if (!marker.priority) continue;
+      labelOf(marker.x, marker.z, marker.label, opt.circular ? 10 : 12, true);
     }
-    for (const marker of state.markers) {
-      if (!FEATURE_EXPANDED_WORLD && OFF_CAMPUS.has(marker.label)) continue;
-      labelOf(marker.x, marker.z, marker.label, opt.circular ? 10 : 12);
+    for (const plot of state.plots) {
+      if (plot.label) labelOf(plot.x, plot.z, plot.label, opt.circular ? 9 : 11, false);
+    }
+    for (const marker of markers) {
+      if (marker.priority) continue;
+      labelOf(marker.x, marker.z, marker.label, opt.circular ? 9 : 11, false);
     }
   }
 

@@ -800,6 +800,7 @@ export class Game {
       waypoint: () => this.activities?.waypoint ?? null,
       buzz: () => this.activities?.buzz ?? 0,
       discovered: () => (this.activities ? [...this.activities.found] : []),
+      landmarkTotal: () => this.activities?.total ?? 0,
       cars: () => this.active.cars.map((car) => ({ ...car.position(), style: car.style, yaw: car.yaw })),
       driving: () => !!this.driven,
       plots: () => this.active.build.plots.map((plot) => ({ ...plot })),

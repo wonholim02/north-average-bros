@@ -25,7 +25,6 @@ type Lot = { name: string; lat: number; lng: number; w: number; d: number; yaw: 
 /** Surface lots from the GT parking map. Search nudges them off buildings and road centerlines. */
 const LOTS: Lot[] = [
   { name: 'Area 1', lat: 33.77185, lng: -84.39655, w: 28, d: 16, yaw: 0.15 },
-  { name: 'Area 2', lat: 33.77515, lng: -84.39955, w: 26, d: 16, yaw: 0.4 },
   { name: 'Area 3', lat: 33.77415, lng: -84.39985, w: 22, d: 14, yaw: -0.2 },
   { name: 'Area 4', lat: 33.77815, lng: -84.39815, w: 24, d: 15, yaw: 0.6 },
   { name: 'Area 5', lat: 33.77915, lng: -84.40055, w: 22, d: 14, yaw: 0.2 },

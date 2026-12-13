@@ -23,7 +23,7 @@ export type Plot = {
   label?: string;
   round?: boolean;
 };
-export type Marker = { x: number; z: number; label: string; color: string };
+export type Marker = { x: number; z: number; label: string; color: string; priority?: boolean };
 export type WaterRect = { x: number; z: number; w: number; d: number };
 
 export type TeslaSpawn = {
