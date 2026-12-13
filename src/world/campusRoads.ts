@@ -85,7 +85,7 @@ const NET: RoadDef[] = [
   { name: 'State S', width: ST, pts: [TPS, STNA] },
   { name: 'Atlantic', width: ST, pts: [N10_AT, [-159, -528], FAT, [-161, -346], [-161, -182]] },
   { name: 'Cherry N', width: ST, pts: [FCH, [-42, -345], [-34, -362], [-33, -420], [-35, -427]] },
-  { name: 'Cherry walk', width: ST, pts: [[-36, -294], [-36, -263], [-37, -233], [-37, -210], [-35, -132], CHBD] },
+  { name: 'Cherry walk', width: 3.4, pts: [[-36, -294], [-36, -263], [-37, -233], [-37, -200], [-36, -152]] },
   { name: 'Cherry S', width: ST, pts: [CHBD, FCHS, CHNA] },
   { name: 'Fowler', width: AVE, pts: [N10_FO, FO8, FO6, F5, FO4E] },
   { name: 'Fowler S', width: ST, pts: [FO4W, [35, -193], [54, -116], BDF] },
@@ -264,37 +264,50 @@ function layPlots(plots: Plot[], markers: Marker[]): void {
     const p = ll(lat, lng);
     plots.push({ x: p.x, z: p.z, w, d, kind: 'building', label, round });
   };
-  const bldC = (x: number, z: number, w: number, d: number, label?: string, round = false) => {
+  const bldC = (x: number, z: number, w: number, d: number, label?: string, round = false, yaw = 0) => {
     const p = pin(x, z);
-    plots.push({ x: p.x, z: p.z, w, d, kind: 'building', label, round });
+    plots.push({ x: p.x, z: p.z, w, d, yaw, kind: 'building', label, round });
   };
-  fieldC(-437, -387, 78, 58, 'Burger Bowl');
-  field(33.77395, -84.40535, 96, 62, 'Stamps Field');
-  fieldC(-136, -146, 72, 40, 'Tech Green');
-  fieldC(98, -14, 49, 110, 'Bobby Dodd');
-  fieldC(10, -339, 78, 82, 'Baseball Field');
-  field(33.77755, -84.3923, 52, 86, 'Griffin Track');
+  const u = (n: number) => n / CAMPUS_SCALE;
+  const deg = Math.PI / 180;
+  fieldC(-435, -391, u(81), u(141), 'Burger Bowl');
+  fieldC(-478, -284, u(114.3), u(49.5), 'Stamps Field');
+  fieldC(-136, -146, u(44.5), u(67), 'Tech Green');
+  fieldC(99, -10, u(90), u(139.4), 'Bobby Dodd');
+  fieldC(7, -340, u(85.2), u(79), 'Baseball Field');
+  fieldC(2, -474, u(102.6), u(54.4), 'Griffin Track');
   field(33.77715, -84.3946, 48, 92, 'Practice Field');
-  bldC(-12, -13, 48, 32, 'Tech Tower');
-  bldC(-86, -146, 28, 76, 'CULC');
-  bldC(-46, -123, 42, 30, 'Price Gilbert');
-  bldC(-21, -117, 22, 24, 'Crosland');
-  bldC(-67, -304, 68, 120, 'Klaus');
-  bldC(-490, -207, 84, 110, 'CRC');
-  bld(33.7785, -84.3995, 54, 36, 'Kendeda');
-  bldC(108, -535, 76, 76, 'McCamish', true);
-  bld(33.77455, -84.3913, 92, 56, 'Peters Deck');
-  bld(33.7784, -84.4062, 70, 46, 'Eighth St Apts');
-  bld(33.77735, -84.39845, 70, 34, 'Howey');
-  bld(33.77915, -84.39745, 58, 36);
-  bldC(-539, -333, 30, 16, 'Zbar Hall');
-  bldC(-457, -570, 20, 14, 'GTPD');
-  bldC(-413, -514, 26, 14);
-  bldC(-379, -481, 26, 14);
-  bldC(-137, -326, 22, 16, 'CoC');
-  bldC(-98, -418, 22, 18, 'BioQuad');
-  bldC(-77, -77, 48, 48, 'Skiles');
-  bldC(-615, -106, 40, 28, 'Paloma West Midtown');
+  bldC(7, -7, u(23.5), u(23.7), 'Tech Tower');
+  bldC(-85, -146, u(32.5), u(60.9), 'CULC');
+  bldC(-49, -127, u(39.5), u(19.1), 'Price Gilbert');
+  bldC(-20, -116, u(22.7), u(22.8), 'Crosland');
+  bldC(-76, -308, u(46.8), u(94.2), 'Klaus');
+  bldC(-491, -202, u(92), u(65.7), 'CRC');
+  bldC(-253, -412, u(20.3), u(39.3), 'Kendeda');
+  bldC(109, -530, u(65.6), u(68.3), 'McCamish', true);
+  bldC(67, -164, u(107), u(31.5), 'Peters Deck', false, -105 * deg);
+  bldC(-577, -501, u(44.9), u(38.6), 'Eighth St Apts');
+  bldC(-526, -501, u(30.4), u(39.2));
+  bldC(-198, -324, u(57.2), u(39), 'Howey');
+  bldC(-193, -544, u(58), u(28.6), 'EBB');
+  bldC(-537, -330, u(39.6), u(22), 'Zbar Hall');
+  bldC(-458, -569, u(42), u(11.4), 'GTPD');
+  bldC(-407, -511, u(42.9), u(10.4));
+  bldC(-372, -478, u(60.7), u(10.4));
+  bldC(-133, -322, u(38.8), u(39.2), 'CoC');
+  bldC(-96, -417, u(24), u(25.3), 'BioQuad');
+  bldC(-78, -78, u(49), u(33), 'Skiles');
+  bldC(-633, -123, u(44.8), u(32.8), undefined, false, 47 * deg);
+  bldC(-597, -94, u(32.4), u(28.3), 'Paloma West Midtown', false, -138 * deg);
+  bldC(-310, -116, u(69.7), u(64.8), 'Area 2 Deck');
+  bldC(-201, -107, u(54.4), u(53.9), 'Student Center');
+  bldC(-347, -195, u(28.6), u(38.4), 'Instructional Center');
+  bldC(-367, -142, u(45.6), u(31.3), 'Exhibition Hall');
+  bldC(-127, -220, u(37), u(54.6), 'Van Leer');
+  bldC(-305, -295, u(68.7), u(34.8), 'MRDC', false, 49 * deg);
+  bldC(-576, -437, u(43.1), u(48), 'Curran Deck');
+  bldC(-530, -447, u(40.9), u(28), 'West Village');
+  bldC(188, -3, u(20), u(26.6), 'Brittain');
   const green = pin(-136, -146);
   markers.push({ x: green.x, z: green.z, label: 'Tech Green', color: '#f0d78c' });
   const eco = ll(33.77815, -84.40155);

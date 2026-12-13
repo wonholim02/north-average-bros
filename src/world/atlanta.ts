@@ -150,11 +150,9 @@ export function buildAtlanta(mats: MaterialLib, props: PropKit): ZoneBuild {
   mark(A.crc.x, A.crc.z, 'CRC');
   const student = studentCenterAt();
   const area2 = area2DeckAt();
-  mark(student.x + 8, student.z - 8, 'Student Center');
+  mark(student.x, student.z, 'Student Center');
   mark(area2.x, area2.z, 'Area 2 Deck');
   mark((A.paloma1.x + A.paloma2.x) / 2, (A.paloma1.z + A.paloma2.z) / 2, 'Paloma West Midtown');
-  plots.push({ x: student.x, z: student.z, w: 58, d: 36, kind: 'building', label: 'Student Center' });
-  plots.push({ x: area2.x, z: area2.z, w: 36, d: 24, kind: 'building', label: 'Area 2 Deck' });
   for (const marker of markers) {
     if (GT_LANDMARK_NAMES.has(marker.label)) marker.priority = true;
   }
@@ -284,8 +282,8 @@ function fillOutside(b: Builder, lines: { x: number; z: number }[][]): void {
 function campusRing(): { x: number; z: number }[] {
   const ring: [number, number][] = [
     [33.7823, -84.4084],
-    [33.7823, -84.3904],
-    [33.7692, -84.3904],
+    [33.7823, -84.3882],
+    [33.7692, -84.3882],
     [33.7692, -84.3985],
     [33.7698, -84.4048],
     [33.7728, -84.4084],
@@ -335,7 +333,7 @@ function campusFence(b: Builder, ring: { x: number; z: number }[]): void {
 function techTower(b: Builder): void {
   const p = A.techTower;
   const x = p.x;
-  const z = p.z + 4;
+  const z = p.z;
   const stoneMat = new MeshStandardMaterial({ color: 0xe4dccb, roughness: 0.82 });
   const roofMat = new MeshStandardMaterial({ color: 0x2a3340, roughness: 0.92 });
   const goldMat = new MeshStandardMaterial({ color: 0xf0d24a, emissive: 0xf0d24a, emissiveIntensity: 0.85, roughness: 0.35 });
@@ -343,15 +341,15 @@ function techTower(b: Builder): void {
   const bloomMat = new MeshStandardMaterial({ color: 0xf4f7f2, roughness: 0.7 });
   const flowerMat = new MeshStandardMaterial({ color: 0xe2b423, roughness: 0.6 });
 
-  b.box(true, 'stone', 44, 1.35, 20, x, 0.68, z, {}, true);
-  b.box(true, 'brick', 40, 10.6, 16, x, 1.35 + 5.3, z, {}, true);
-  for (const band of [4.15, 7.35, 10.7]) b.box(true, 'stone', 40.5, 0.2, 16.3, x, band, z);
-  b.box(true, 'stone', 40.8, 0.35, 16.6, x, 11.85, z);
+  b.box(true, 'stone', 40.5, 1.35, 40.9, x, 0.68, z, {}, true);
+  b.box(true, 'brick', 36, 10.6, 36, x, 1.35 + 5.3, z, {}, true);
+  for (const band of [4.15, 7.35, 10.7]) b.box(true, 'stone', 40.5, 0.2, 37, x, band, z);
+  b.box(true, 'stone', 40.8, 0.35, 37.4, x, 11.85, z);
 
   const wing = (side: number) => {
     const cx = x + side * 15.5;
-    b.box(true, 'brick', 9.5, 11.2, 17.2, cx, 1.35 + 5.6, z + 0.4, {}, true);
-    b.box(true, 'stone', 9.8, 0.22, 17.5, cx, 7.4, z + 0.4);
+    b.box(true, 'brick', 9.5, 11.2, 36, cx, 1.35 + 5.6, z + 0.4, {}, true);
+    b.box(true, 'stone', 9.8, 0.22, 36.4, cx, 7.4, z + 0.4);
     addHipRoof(b.core, roofMat, cx, 12.05, z + 0.2, 11.2, 12, 5.2);
     gableFace(b.core, x + side * 15.5, 12.05, z + 6.3, 8.2, 4.6);
     const face = z + 9.08;
@@ -593,10 +591,14 @@ function addHipRoof(parent: Group, mat: MeshStandardMaterial, x: number, y: numb
 
 function skiles(b: Builder): void {
   const p = A.skiles;
-  b.box(true, 'brick', 18, 11, 42, p.x - 12, 5.5, p.z, {}, true);
-  b.box(true, 'brick', 18, 11, 42, p.x + 12, 5.5, p.z, {}, true);
-  b.box(true, 'brick', 42, 11, 14, p.x, 5.5, p.z - 16, {}, true);
-  b.box(true, 'concrete', 44, 0.6, 16, p.x, 11.4, p.z - 16);
+  const w = 49 / 0.58;
+  const d = 33 / 0.58;
+  const wing = w * 0.28;
+  const bar = d * 0.34;
+  b.box(true, 'brick', wing, 16, d, p.x - (w / 2 - wing / 2), 8, p.z, {}, true);
+  b.box(true, 'brick', wing, 16, d, p.x + (w / 2 - wing / 2), 8, p.z, {}, true);
+  b.box(true, 'brick', w, 16, bar, p.x, 8, p.z - (d / 2 - bar / 2), {}, true);
+  b.box(true, 'concrete', w + 1, 0.6, bar + 1, p.x, 16.3, p.z - (d / 2 - bar / 2));
 }
 
 function academicComplex(b: Builder): void {
@@ -604,27 +606,29 @@ function academicComplex(b: Builder): void {
   const lib = A.library;
   const tower = A.crosland;
   const silver = new MeshStandardMaterial({ color: 0xd7dee6, metalness: 0.7, roughness: 0.28 });
-  b.box(true, 'brick', 26, 14, 74, c.x, 7.2, c.z, {}, true);
-  for (let i = -7; i <= 7; i++) {
-    const zz = c.z + i * 4.4;
+  const cw = 32.5 / 0.58;
+  const cd = 60.9 / 0.58;
+  b.box(true, 'brick', cw, 22, cd, c.x, 11, c.z, {}, true);
+  for (let i = -8; i <= 8; i++) {
+    const zz = c.z + i * (cd / 18);
     for (const side of [-1, 1]) {
-      const fin = new Mesh(new BoxGeometry(0.4, 11, 1.5), silver);
-      fin.position.set(c.x + side * 13.2, 8, zz);
+      const fin = new Mesh(new BoxGeometry(0.4, 16, 1.5), silver);
+      fin.position.set(c.x + side * (cw / 2 + 0.3), 10, zz);
       b.core.add(fin);
-      b.box(true, 'metal', 0.18, 0.14, 1.3, c.x + side * 13.3, 5.2, zz);
+      b.box(true, 'metal', 0.18, 0.14, 1.3, c.x + side * (cw / 2 + 0.4), 6.2, zz);
     }
   }
-  b.box(true, 'pane', 22, 12, 0.22, c.x, 6.4, c.z + 37.2);
-  const canopy = new Mesh(new BoxGeometry(28, 0.32, 16), silver);
-  canopy.position.set(c.x, 13.4, c.z + 44);
+  b.box(true, 'pane', cw * 0.78, 14, 0.22, c.x, 8, c.z + cd / 2 - 0.2);
+  const canopy = new Mesh(new BoxGeometry(cw + 2, 0.32, 16), silver);
+  canopy.position.set(c.x, 20.4, c.z + cd / 2 + 4);
   canopy.castShadow = true;
   b.core.add(canopy);
-  b.box(true, 'trim', 26.6, 0.9, 74.6, c.x, 14.7, c.z);
-  b.box(true, 'grass', 14, 0.18, 26, c.x, 15.2, c.z - 6);
-  b.cyl(true, 'leaf', 1.1, 1.1, 1.5, c.x - 3, 16.2, c.z - 4, {}, 6);
-  b.cyl(true, 'leaf', 0.9, 0.9, 1.3, c.x + 4, 16.1, c.z + 2, {}, 6);
-  b.box(true, 'brickDark', 10, 0.08, 16, c.x + 3, 15.5, c.z + 14, { rx: -0.18 });
-  b.box(true, 'pane', 7, 2.4, 9, c.x - 5, 16.4, c.z + 12);
+  b.box(true, 'trim', cw + 0.6, 0.9, cd + 0.6, c.x, 22.4, c.z);
+  b.box(true, 'grass', 14, 0.18, 26, c.x, 22.8, c.z - 6);
+  b.cyl(true, 'leaf', 1.1, 1.1, 1.5, c.x - 3, 23.8, c.z - 4, {}, 6);
+  b.cyl(true, 'leaf', 0.9, 0.9, 1.3, c.x + 4, 23.7, c.z + 2, {}, 6);
+  b.box(true, 'brickDark', 10, 0.08, 16, c.x + 3, 23.1, c.z + 14, { rx: -0.18 });
+  b.box(true, 'pane', 7, 2.4, 9, c.x - 5, 24, c.z + 12);
   b.box(true, 'concrete', 32, 0.12, 18, c.x, 0.1, c.z + 52);
   b.box(true, 'paver', 24, 0.05, 1.3, c.x, 0.18, c.z + 46);
   for (const side of [-1, 1]) {
@@ -632,23 +636,27 @@ function academicComplex(b: Builder): void {
     b.box(true, 'emissive', 0.32, 0.16, 0.32, c.x + side * 9, 3.4, c.z + 54);
   }
   for (let i = 0; i < 5; i++) b.box(true, 'metal', 0.08, 0.65, 1.5, c.x - 5 + i * 0.55, 0.38, c.z + 49);
-  placeSign(b.core, 'CLOUGH COMMONS', c.x, 8.2, c.z + 37.5, 0, 12, 1.05, '#f7f4ee', '#6e322c');
+  placeSign(b.core, 'CLOUGH COMMONS', c.x, 10, c.z + cd / 2 + 0.4, 0, 12, 1.05, '#f7f4ee', '#6e322c');
 
-  b.box(true, 'brick', 5, 15, 28, lib.x - 18, 7.5, lib.z, {}, true);
-  b.box(true, 'brick', 5, 15, 28, lib.x + 18, 7.5, lib.z, {}, true);
-  b.box(true, 'pane', 32, 13, 24, lib.x, 7.6, lib.z);
-  for (const y of [3.4, 6.8, 10.2, 13.6]) b.box(true, 'concrete', 40, 0.4, 28.4, lib.x, y, lib.z);
-  placeSign(b.core, 'PRICE GILBERT', lib.x, 4.2, lib.z + 14.4, 0, 12, 0.9, '#f7f4ee', '#2a3036');
+  const lw = 39.5 / 0.58;
+  const ld = 19.1 / 0.58;
+  b.box(true, 'brick', 6, 16, ld, lib.x - (lw / 2 - 3), 8, lib.z, {}, true);
+  b.box(true, 'brick', 6, 16, ld, lib.x + (lw / 2 - 3), 8, lib.z, {}, true);
+  b.box(true, 'pane', lw * 0.72, 14, ld * 0.82, lib.x, 8, lib.z);
+  for (const y of [4, 8, 12, 16]) b.box(true, 'concrete', lw, 0.4, ld, lib.x, y, lib.z);
+  placeSign(b.core, 'PRICE GILBERT', lib.x, 4.2, lib.z + ld / 2 + 0.4, 0, 12, 0.9, '#f7f4ee', '#2a3036');
 
   const stories = 8;
   const th = stories * 3.5;
-  b.box(true, 'brick', 5, th, 20, tower.x - 8, th / 2, tower.z, {}, true);
-  b.box(true, 'brick', 5, th, 20, tower.x + 8, th / 2, tower.z, {}, true);
-  b.box(true, 'pane', 14, th - 1, 16, tower.x, th / 2, tower.z);
-  for (let f = 1; f <= stories; f++) b.box(true, 'trim', 15.2, 0.28, 17.2, tower.x, f * 3.5, tower.z);
-  b.box(true, 'trim', 18, 0.28, 22, tower.x, th + 0.5, tower.z);
-  for (let i = -2; i <= 2; i++) b.box(true, 'trim', 0.22, 1.6, 22, tower.x + i * 3.2, th + 1.5, tower.z);
-  placeSign(b.core, 'CROSLAND TOWER', tower.x, 5.2, tower.z + 10.4, 0, 9, 0.85, '#f4efe4', '#6e322c');
+  const tw = 22.7 / 0.58;
+  const td = 22.8 / 0.58;
+  b.box(true, 'brick', tw * 0.22, th, td, tower.x - tw * 0.32, th / 2, tower.z, {}, true);
+  b.box(true, 'brick', tw * 0.22, th, td, tower.x + tw * 0.32, th / 2, tower.z, {}, true);
+  b.box(true, 'pane', tw * 0.5, th - 1, td * 0.72, tower.x, th / 2, tower.z);
+  for (let f = 1; f <= stories; f++) b.box(true, 'trim', tw * 0.9, 0.28, td * 0.9, tower.x, f * 3.5, tower.z);
+  b.box(true, 'trim', tw + 1, 0.28, td + 1, tower.x, th + 0.5, tower.z);
+  for (let i = -2; i <= 2; i++) b.box(true, 'trim', 0.22, 1.6, td + 1, tower.x + i * (tw / 6), th + 1.5, tower.z);
+  placeSign(b.core, 'CROSLAND TOWER', tower.x, 5.2, tower.z + td / 2 + 0.4, 0, 9, 0.85, '#f4efe4', '#6e322c');
 
   const midX = (lib.x + tower.x) / 2;
   const midZ = (lib.z + tower.z) / 2;
@@ -662,35 +670,39 @@ function academicComplex(b: Builder): void {
 
 function klaus(b: Builder): void {
   const p = A.klaus;
-  b.box(true, 'glass', 28, 28, 120, p.x - 18, 14, p.z, {}, true);
-  b.box(true, 'glass', 28, 24, 110, p.x + 18, 12, p.z + 6, {}, true);
-  b.box(true, 'metal', 22, 6, 16, p.x, 16, p.z - 10, {}, true);
-  b.box(true, 'sidewalk', 20, 0.2, 40, p.x, 0.2, p.z + 10);
+  const w = 46.8 / 0.58;
+  const d = 94.2 / 0.58;
+  b.box(true, 'glass', w * 0.46, 26, d, p.x - w * 0.26, 13, p.z, {}, true);
+  b.box(true, 'glass', w * 0.46, 24, d * 0.92, p.x + w * 0.26, 12, p.z, {}, true);
+  b.box(true, 'metal', w * 0.36, 6, 16, p.x, 16, p.z - d * 0.2, {}, true);
+  b.box(true, 'sidewalk', w * 0.4, 0.2, d * 0.3, p.x, 0.2, p.z + d * 0.15);
 }
 
 function crc(b: Builder): void {
   const p = A.crc;
-  for (let i = -2; i <= 2; i++) {
-    const a = i * 0.18;
-    b.box(true, 'metal', 28, 16, 22, p.x + Math.sin(a) * i * 18, 8, p.z + i * 22, { ry: a }, i === 0);
-  }
-  b.box(true, 'glass', 70, 8, 10, p.x, 6, p.z + 16);
-  placeSign(b.core, 'CRC', p.x, 14, p.z + 24, 0, 6, 1.5, '#003057', '#f4f0e6');
+  const w = 92 / 0.58;
+  const d = 65.7 / 0.58;
+  b.box(true, 'metal', w, 20, d, p.x, 10, p.z, {}, true);
+  b.box(true, 'glass', w * 0.7, 10, 0.24, p.x, 7, p.z + d / 2);
+  b.box(true, 'trim', w + 0.8, 0.5, d + 0.8, p.x, 20.3, p.z);
+  placeSign(b.core, 'CRC', p.x, 12, p.z + d / 2 + 0.4, 0, 8, 1.5, '#003057', '#f4f0e6');
 }
 
 function stadium(b: Builder, mats: MaterialLib): void {
   const s = A.bobbyDodd;
+  const sx = 90 / 51.6;
+  const sz = 139.4 / 77.7;
   const fieldMat = new MeshStandardMaterial({ map: fieldTexture(), roughness: 0.86 });
-  const field = new Mesh(new PlaneGeometry(48.8, 109.7), fieldMat);
+  const field = new Mesh(new PlaneGeometry(48.8 * sx, 109.7 * sz), fieldMat);
   field.rotation.x = -Math.PI / 2;
   field.position.set(s.x, 0.12, s.z);
   field.receiveShadow = true;
   b.core.add(field);
   for (const end of [-1, 1]) {
-    b.cyl(true, 'gold', 0.07, 0.07, 5.5, s.x - 2.2, 3.4, s.z + end * 50, {}, 6);
-    b.cyl(true, 'gold', 0.07, 0.07, 5.5, s.x + 2.2, 3.4, s.z + end * 50, {}, 6);
-    b.cyl(true, 'gold', 0.06, 0.06, 4.6, s.x, 3.1, s.z + end * 50, { rz: Math.PI / 2 }, 6);
-    b.box(true, 'gold', 0.08, 1.2, 0.08, s.x, 0.6, s.z + end * 50);
+    b.cyl(true, 'gold', 0.07, 0.07, 5.5, s.x - 2.2 * sx, 3.4, s.z + end * 50 * sz, {}, 6);
+    b.cyl(true, 'gold', 0.07, 0.07, 5.5, s.x + 2.2 * sx, 3.4, s.z + end * 50 * sz, {}, 6);
+    b.cyl(true, 'gold', 0.06, 0.06, 4.6, s.x, 3.1, s.z + end * 50 * sz, { rz: Math.PI / 2 }, 6);
+    b.box(true, 'gold', 0.08, 1.2, 0.08, s.x, 0.6, s.z + end * 50 * sz);
   }
   for (const [dx, h, w] of [
     [-27, 1.5, 3.2],
@@ -698,40 +710,40 @@ function stadium(b: Builder, mats: MaterialLib): void {
     [-33.8, 4.2, 3.2],
     [-37.2, 5.6, 3.4],
   ] as const) {
-    b.box(true, 'brickDark', w, h, 100, s.x + dx, h / 2, s.z, {}, true);
+    b.box(true, 'brickDark', w * sx, h, 100 * sz, s.x + dx * sx, h / 2, s.z, {}, true);
   }
   for (const [dx, h, w] of [
     [27, 1.5, 3.2],
     [30.4, 2.8, 3.2],
     [33.8, 4.2, 3.2],
   ] as const) {
-    b.box(true, 'brickDark', w, h, 100, s.x + dx, h / 2, s.z, {}, true);
+    b.box(true, 'brickDark', w * sx, h, 100 * sz, s.x + dx * sx, h / 2, s.z, {}, true);
   }
-  b.box(true, 'trim', 16, 0.7, 108, s.x - 46, 12.4, s.z);
-  for (let i = -8; i <= 8; i++) b.box(true, 'trim', 14, 0.16, 0.4, s.x - 46, 11.9, s.z + i * 6);
+  b.box(true, 'trim', 16 * sx, 0.7, 108 * sz, s.x - 46 * sx, 12.4, s.z);
+  for (let i = -8; i <= 8; i++) b.box(true, 'trim', 14 * sx, 0.16, 0.4, s.x - 46 * sx, 11.9, s.z + i * 6 * sz);
   for (let i = -6; i <= 6; i++) {
-    const zz = s.z + i * 8;
-    b.box(true, 'cloth', 0.22, 5.4, 0.22, s.x - 50, 9.4, zz);
-    b.box(true, 'cloth', 0.16, 4.8, 0.16, s.x - 46, 10.2, zz, { rz: 0.7 });
-    b.box(true, 'cloth', 0.16, 4.8, 0.16, s.x - 46, 10.2, zz + 2.2, { rz: -0.7 });
+    const zz = s.z + i * 8 * sz;
+    b.box(true, 'cloth', 0.22, 5.4, 0.22, s.x - 50 * sx, 9.4, zz);
+    b.box(true, 'cloth', 0.16, 4.8, 0.16, s.x - 46 * sx, 10.2, zz, { rz: 0.7 });
+    b.box(true, 'cloth', 0.16, 4.8, 0.16, s.x - 46 * sx, 10.2, zz + 2.2 * sz, { rz: -0.7 });
   }
   for (const oz of [-36, 0, 36]) {
-    b.box(true, 'brick', 6, 18, 8, s.x - 50, 9, s.z + oz, {}, true);
-    b.box(true, 'cloth', 5.2, 0.35, 7.2, s.x - 50, 6.2, s.z + oz);
-    b.box(true, 'cloth', 5.2, 0.35, 7.2, s.x - 50, 10.4, s.z + oz);
-    b.box(true, 'glass', 3.2, 6, 0.2, s.x - 53.2, 8, s.z + oz);
+    b.box(true, 'brick', 6 * sx, 18, 8 * sz, s.x - 50 * sx, 9, s.z + oz * sz, {}, true);
+    b.box(true, 'cloth', 5.2 * sx, 0.35, 7.2 * sz, s.x - 50 * sx, 6.2, s.z + oz * sz);
+    b.box(true, 'cloth', 5.2 * sx, 0.35, 7.2 * sz, s.x - 50 * sx, 10.4, s.z + oz * sz);
+    b.box(true, 'glass', 3.2, 6, 0.2, s.x - 53.2 * sx, 8, s.z + oz * sz);
   }
-  b.box(true, 'emissive', 4.2, 7, 0.25, s.x - 53.4, 16, s.z);
-  placeSign(b.core, 'CALLAWAY PLAZA', s.x - 54, 11.2, s.z, Math.PI / 2, 8, 1.1, '#f4efe4', '#0c2340');
-  b.box(true, 'trim', 36, 8, 10, s.x, 8, s.z + 62, {}, true);
-  b.box(true, 'emissive', 16, 4.2, 0.3, s.x, 13.5, s.z + 67.2);
-  b.box(true, 'gold', 4, 4.2, 0.35, s.x - 11, 13.5, s.z + 67.3);
-  b.box(true, 'gold', 4, 4.2, 0.35, s.x + 11, 13.5, s.z + 67.3);
-  placeSign(b.core, 'BOBBY DODD STADIUM', s.x, 10.2, s.z + 67.4, 0, 18, 1.15, '#0c2340', '#f7f4ee');
-  placeSign(b.core, 'HYUNDAI FIELD', s.x, 8.6, s.z + 67.5, 0, 12, 0.8, '#e6c15a', '#0c2340');
+  b.box(true, 'emissive', 4.2, 7, 0.25, s.x - 53.4 * sx, 16, s.z);
+  placeSign(b.core, 'CALLAWAY PLAZA', s.x - 54 * sx, 11.2, s.z, Math.PI / 2, 8, 1.1, '#f4efe4', '#0c2340');
+  b.box(true, 'trim', 36 * sx, 8, 10 * sz, s.x, 8, s.z + 62 * sz, {}, true);
+  b.box(true, 'emissive', 16 * sx, 4.2, 0.3, s.x, 13.5, s.z + 67.2 * sz);
+  b.box(true, 'gold', 4 * sx, 4.2, 0.35, s.x - 11 * sx, 13.5, s.z + 67.3 * sz);
+  b.box(true, 'gold', 4 * sx, 4.2, 0.35, s.x + 11 * sx, 13.5, s.z + 67.3 * sz);
+  placeSign(b.core, 'BOBBY DODD STADIUM', s.x, 10.2, s.z + 67.4 * sz, 0, 18, 1.15, '#0c2340', '#f7f4ee');
+  placeSign(b.core, 'HYUNDAI FIELD', s.x, 8.6, s.z + 67.5 * sz, 0, 12, 0.8, '#e6c15a', '#0c2340');
   for (const side of [-1, 1]) {
-    b.box(true, 'brickDark', 22, 4, 8, s.x - 16, 2.2, s.z + side * 58, {}, true);
-    b.box(true, 'trim', 18, 3, 6, s.x + 18, 5.5, s.z + side * 58);
+    b.box(true, 'brickDark', 22 * sx, 4, 8 * sz, s.x - 16 * sx, 2.2, s.z + side * 58 * sz, {}, true);
+    b.box(true, 'trim', 18 * sx, 3, 6 * sz, s.x + 18 * sx, 5.5, s.z + side * 58 * sz);
   }
   void mats;
 }
@@ -752,22 +764,18 @@ function palomaWest(b: Builder): void {
   const c = A.paloma2;
   const midX = (a.x + c.x) / 2;
   const midZ = (a.z + c.z) / 2;
-  b.box(true, 'concrete', 22, 0.16, 16, midX, 0.1, midZ);
-  b.box(true, 'paver', 8, 0.05, 8, midX, 0.16, midZ);
-  b.box(true, 'brickDark', 16, 18, 28, a.x, 9, a.z, {}, true);
-  b.box(true, 'stucco', 14, 16, 24, c.x, 8, c.z, {}, true);
-  b.box(true, 'pane', 12, 4.2, 0.16, a.x, 2.4, a.z + 14.2);
-  b.box(true, 'pane', 10, 3.6, 0.16, c.x, 2.2, c.z + 12.2);
-  for (const [bx, bz, side] of [
-    [a.x, a.z + 14, 1],
-    [c.x, c.z + 12, 1],
-    [a.x - 8, a.z, -1],
-    [c.x + 7, c.z, 1],
-  ] as const) {
-    for (let f = 1; f <= 4; f++) b.box(true, 'trim', 2.4, 0.16, 1.1, bx, 2.2 + f * 3.1, bz + side * 0.4);
-  }
-  b.box(true, 'gold', 10, 0.2, 0.2, midX, 3.4, midZ + 6);
-  placeSign(b.core, 'PALOMA WEST MIDTOWN', midX, 4.6, midZ + 6.4, 0, 14, 1.2, '#f0d78c', '#1c1e22');
+  const yaw1 = (47 * Math.PI) / 180;
+  const yaw2 = (-138 * Math.PI) / 180;
+  const w1 = 44.8 / 0.58;
+  const d1 = 32.8 / 0.58;
+  const w2 = 32.4 / 0.58;
+  const d2 = 28.3 / 0.58;
+  b.box(true, 'brickDark', w1, 18, d1, a.x, 9, a.z, { ry: yaw1 }, true);
+  b.box(true, 'stucco', w2, 16, d2, c.x, 8, c.z, { ry: yaw2 }, true);
+  b.box(true, 'pane', w1 * 0.7, 4.2, 0.16, a.x, 2.4, a.z, { ry: yaw1 });
+  b.box(true, 'pane', w2 * 0.7, 3.6, 0.16, c.x, 2.2, c.z, { ry: yaw2 });
+  b.box(true, 'gold', 14, 0.2, 0.2, midX, 3.4, midZ);
+  placeSign(b.core, 'PALOMA WEST MIDTOWN', midX, 4.6, midZ + 8, 0, 16, 1.2, '#f0d78c', '#1c1e22');
 }
 
 function paloma(b: Builder): void {
@@ -962,9 +970,11 @@ function studentCenter(b: Builder, x: number, z: number): void {
   const camp = campanileAt();
   const charcoal = new MeshStandardMaterial({ color: 0x3a4046, roughness: 0.48, metalness: 0.62 });
   const soffit = new MeshStandardMaterial({ color: 0xffe0ad, emissive: 0xffd18a, emissiveIntensity: 0.55 });
-  b.box(true, 'concrete', 58, 0.18, 40, x, 0.12, z + 6);
-  b.box(true, 'paver', 40, 0.05, 1.4, x + 2, 0.22, z + 2);
-  b.box(true, 'paver', 1.3, 0.05, 26, x - 10, 0.22, z + 8);
+  const W = 54.4 / 0.58;
+  const D = 53.9 / 0.58;
+  b.box(true, 'concrete', W + 6, 0.18, D + 4, x, 0.12, z);
+  b.box(true, 'paver', W * 0.7, 0.05, 1.6, x, 0.22, z);
+  b.box(true, 'paver', 1.6, 0.05, D * 0.55, x, 0.22, z);
   for (let s = 0; s < 4; s++) b.box(true, 'concrete', 16 - s * 1.2, 0.2, 1.3, x + 8, 0.22 + s * 0.18, z + 14 + s * 1.15);
   b.box(true, 'brickDark', 4.4, 0.32, 4.4, camp.x, 0.28, camp.z);
   b.box(true, 'brickDark', 3.3, 0.28, 3.3, camp.x, 0.55, camp.z);
@@ -972,18 +982,17 @@ function studentCenter(b: Builder, x: number, z: number): void {
   b.cyl(true, 'steel', 0.42, 0.9, 11, camp.x, 12.4, camp.z, {}, 8);
   b.cyl(true, 'steel', 0.08, 0.38, 10, camp.x, 22.2, camp.z, {}, 6);
   b.cyl(true, 'gold', 0.04, 0.08, 1.6, camp.x, 27.6, camp.z, {}, 6);
-  b.box(true, 'brick', 34, 11, 16, x + 8, 6.1, z - 8, {}, true);
-  b.box(true, 'concrete', 35.2, 0.4, 17.2, x + 8, 11.6, z - 8);
-  b.box(true, 'concrete', 34.4, 0.22, 16.4, x + 8, 7.4, z - 8);
-  b.box(true, 'pane', 26, 2.8, 0.16, x + 8, 2.1, z + 0.15);
-  b.box(true, 'pane', 22, 1.15, 0.12, x + 8, 5.5, z + 0.12);
-  b.box(true, 'pane', 22, 1.15, 0.12, x + 8, 9.3, z + 0.12);
-  placeSign(b.core, 'JOHN LEWIS STUDENT CENTER', x + 8, 3.5, z + 0.4, 0, 16, 0.7, '#f7f4ee', '#6e322c');
-  const west = new Mesh(new BoxGeometry(16, 12, 24), charcoal);
-  west.position.set(x - 18, 6.2, z - 4);
+  b.box(true, 'brick', W, 13, D, x, 6.5, z, {}, true);
+  b.box(true, 'concrete', W + 1.2, 0.4, D + 1.2, x, 13.2, z);
+  b.box(true, 'pane', W * 0.62, 2.8, 0.16, x, 2.1, z + D / 2);
+  b.box(true, 'pane', W * 0.5, 1.15, 0.12, x, 6.2, z + D / 2);
+  b.box(true, 'pane', W * 0.5, 1.15, 0.12, x, 10.4, z + D / 2);
+  placeSign(b.core, 'JOHN LEWIS STUDENT CENTER', x, 3.5, z + D / 2 + 0.4, 0, 16, 0.7, '#f7f4ee', '#6e322c');
+  const west = new Mesh(new BoxGeometry(W * 0.28, 12, D * 0.42), charcoal);
+  west.position.set(x - W * 0.22, 6.2, z);
   west.castShadow = true;
   b.core.add(west);
-  b.colliders.push({ x: x - 18, y: 6.2, z: z - 4, hx: 8, hy: 6, hz: 12, rx: 0, ry: 0, rz: 0 });
+  b.colliders.push({ x: x - W * 0.22, y: 6.2, z, hx: (W * 0.28) / 2, hy: 6, hz: (D * 0.42) / 2, rx: 0, ry: 0, rz: 0 });
   for (let i = -5; i <= 5; i++) {
     const rib = new Mesh(new BoxGeometry(0.16, 11.2, 0.28), charcoal);
     rib.position.set(x - 18 + i * 1.35, 6.4, z + 8.15);
@@ -1007,9 +1016,9 @@ function studentCenter(b: Builder, x: number, z: number): void {
 }
 
 function area2Deck(b: Builder, x: number, z: number): void {
-  const w = 34;
-  const d = 22;
-  const levels = 4;
+  const w = 69.7 / 0.58;
+  const d = 64.8 / 0.58;
+  const levels = 5;
   const levelH = 3.05;
   const top = levels * levelH;
   for (let i = 0; i < levels; i++) b.box(true, 'concrete', w, 0.28, d, x, 0.22 + i * levelH, z);
@@ -1037,12 +1046,6 @@ function campusDetail(b: Builder): void {
   studentCenter(b, sc.x, sc.z);
   area2Deck(b, area2DeckAt().x, area2DeckAt().z);
   palomaWest(b);
-  b.box(true, 'brick', 28, 14, 18, A.skiles.x + 36, 7, A.skiles.z - 8, {}, true);
-  b.box(true, 'concrete', 30, 1, 20, A.skiles.x + 36, 14.6, A.skiles.z - 8);
-  placeSign(b.core, 'VAN LEER', A.skiles.x + 36, 6, A.skiles.z + 4, 0, 6, 1.1, '#f4efe4', '#6e322c');
-  b.box(true, 'brick', 34, 16, 22, A.library.x + 78, 8, A.library.z - 18, {}, true);
-  b.box(true, 'glass', 22, 8, 0.4, A.library.x + 78, 6, A.library.z - 6);
-  placeSign(b.core, 'CHEMISTRY', A.library.x + 78, 12, A.library.z - 6, 0, 8, 1.3, '#e8fff0', '#143028');
   placeSign(b.core, '5TH ST BRIDGE', 360, 9, ll(33.77645, -84.3948).z, Math.PI / 2, 8, 1.3, '#fff', '#1d6b3a');
   placeSign(b.core, 'STINGER', A.techTower.x + 28, 3.1, ll(33.77115, -84.3948).z - 8, 0, 5, 1.1, '#f0d78c', '#003057');
   placeSign(b.core, 'GRANT FIELD', A.bobbyDodd.x, 3.2, A.bobbyDodd.z + 78, 0, 8, 1.3, '#003057', '#e6c15a');
@@ -1050,7 +1053,7 @@ function campusDetail(b: Builder): void {
     b.box(true, 'trim', 1.4, 0.45, 0.45, A.techTower.x - 16, 0.5, A.techTower.z + 40 + i * 6);
     b.box(true, 'metal', 1.2, 0.5, 0.15, A.techTower.x + 22, 0.4, A.techTower.z + 38 + i * 5);
   }
-  b.box(true, 'concrete', 58, 1.4, 22, A.clough.x - 4, 19.2, A.clough.z + 20);
+  b.box(true, 'concrete', 40, 1.2, 16, A.clough.x, 22.6, A.clough.z);
 }
 
 function glassTower(b: Builder, core: boolean, x: number, z: number, w: number, d: number, h: number): void {

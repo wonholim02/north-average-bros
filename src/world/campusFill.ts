@@ -1,5 +1,6 @@
 import type { MatId } from '../core/Materials';
 import { A, ll } from '../core/Coordinates';
+import { CAMPUS_SCALE, unscaled } from './flags';
 import { placeSign } from './dress';
 import type { Builder } from './geom';
 import { plantLine, scatter, tree } from './props';
@@ -24,6 +25,41 @@ function rot(x: number, z: number, ox: number, oz: number, yaw: number): { x: nu
  * fenestration without a box per window.
  */
 const BULK = 1.32;
+const DEG = Math.PI / 180;
+
+/** OSM footprint in compact metres, height in real metres, no extra bulk. */
+function fit(
+  b: Builder,
+  cx: number,
+  cz: number,
+  ew: number,
+  ns: number,
+  h: number,
+  mat: MatId,
+  yaw = 0,
+  solid = true,
+): { x: number; z: number } {
+  const p = unscaled(cx, cz);
+  const w = ew / CAMPUS_SCALE;
+  const d = ns / CAMPUS_SCALE;
+  b.box(true, mat, w, h, d, p.x, h / 2, p.z, { ry: yaw }, solid);
+  if (h >= 5) {
+    b.box(true, 'roof', w + 0.5, 0.28, d + 0.5, p.x, h + 0.12, p.z, { ry: yaw });
+    b.box(true, 'glass', w * 0.72, h * 0.45, 0.1, p.x, h * 0.42, p.z + (d / 2 + 0.08) * Math.cos(yaw), { ry: yaw });
+  }
+  return p;
+}
+
+function deckC(b: Builder, cx: number, cz: number, ew: number, ns: number, levels: number, yaw = 0): { x: number; z: number } {
+  const p = unscaled(cx, cz);
+  const w = ew / CAMPUS_SCALE;
+  const d = ns / CAMPUS_SCALE;
+  const levelH = 3.05;
+  const top = levels * levelH;
+  for (let i = 0; i < levels; i++) b.box(true, 'concrete', w, 0.26, d, p.x, 0.2 + i * levelH, p.z, { ry: yaw });
+  b.colliders.push({ x: p.x, y: top / 2, z: p.z, hx: w / 2, hy: top / 2, hz: d / 2, rx: 0, ry: yaw, rz: 0 });
+  return p;
+}
 
 function mass(b: Builder, x: number, z: number, w: number, d: number, h: number, mat: MatId, yaw = 0, solid = true): void {
   w *= BULK;
@@ -182,6 +218,26 @@ function diamond(b: Builder, lat: number, lng: number, scale: number, yaw: numbe
   return p;
 }
 
+function diamondAt(b: Builder, cx: number, cz: number, ew: number, ns: number, yaw: number): { x: number; z: number } {
+  const p = unscaled(cx, cz);
+  const w = ew / CAMPUS_SCALE;
+  const d = ns / CAMPUS_SCALE;
+  const scale = w / 78;
+  b.box(true, 'grass', w, 0.08, d, p.x, 0.07, p.z, { ry: yaw });
+  const clay = rot(p.x, p.z, 0, -8 * scale, yaw);
+  b.box(true, 'terracotta', 24 * scale, 0.05, 24 * scale, clay.x, 0.12, clay.z, { ry: yaw + Math.PI / 4 });
+  for (const side of [-1, 1]) {
+    const ry = yaw + side * 0.62;
+    const at = rot(p.x, p.z, 0, 16 * scale, ry);
+    b.box(true, 'lineWhite', 0.16, 0.025, Math.min(d * 0.7, 42 * scale), at.x, 0.16, at.z, { ry });
+  }
+  const stop = rot(p.x, p.z, 0, -10 * scale, yaw);
+  b.box(true, 'metal', 16 * scale, 3.4, 0.2, stop.x, 1.7, stop.z, { ry: yaw }, true);
+  const stand = rot(p.x, p.z, -22 * scale, 4 * scale, yaw);
+  bleachers(b, stand.x, stand.z, 28 * scale, yaw + Math.PI / 2, 5);
+  return p;
+}
+
 function tennisRow(b: Builder, lat: number, lng: number, count: number, along: 'x' | 'z'): { x: number; z: number } {
   const p = ll(lat, lng);
   for (let i = 0; i < count; i++) {
@@ -233,6 +289,7 @@ export function fillCampus(b: Builder, roads: RoadLine[], plots: Plot[], markers
   placeSign(b.core, '10TH ST', tenth.x, 3.2, tenth.z, 0, 5.5, 1.05, '#f7f4ee', '#1d6b3a');
 
   westCampus(b, markers, avoid);
+  techGreen(b, markers, avoid);
   northCentral(b, markers, avoid, rand);
   northEast(b, markers, avoid);
   southEast(b, markers, avoid);
@@ -288,77 +345,71 @@ function canopy(
 }
 
 function westCampus(b: Builder, markers: Marker[], avoid: Avoid[]): void {
-  const eighthA = courtyard(b, 33.7784, -84.4062, 52, 34, 12, 'brick');
-  const eighthB = courtyard(b, 33.77905, -84.40545, 46, 32, 11, 'brickDark', 0.15);
-  note(avoid, eighthA, 30);
-  note(avoid, eighthB, 28);
+  const eighthA = fit(b, -577, -501, 44.9, 38.6, 12, 'brick');
+  const eighthB = fit(b, -526, -501, 30.4, 39.2, 11, 'brickDark');
+  fit(b, -555, -486, 44.5, 21.9, 8, 'brick');
+  note(avoid, eighthA, 36);
+  note(avoid, eighthB, 30);
   mark(markers, eighthA, '8th St Apts');
 
   const paper = block(b, 33.7804, -84.4045, 28, 16, 8, 'brick');
   note(avoid, paper, 18);
   mark(markers, paper, 'Paper Museum');
-  const westVillage = block(b, 33.77937, -84.404917, 36, 22, 10, 'brick');
-  b.box(true, 'glass', 24, 3.2, 0.12, westVillage.x, 3.2, westVillage.z + 11.2);
-  note(avoid, westVillage, 24);
+  const westVillage = fit(b, -530, -447, 40.9, 28.0, 12, 'brick');
+  note(avoid, westVillage, 28);
   mark(markers, westVillage, 'West Village');
-  placeSign(b.core, 'WEST VILLAGE', westVillage.x, 6.4, westVillage.z + 12, 0, 9, 1.05, GOLD, NAVY);
+  placeSign(b.core, 'WEST VILLAGE', westVillage.x, 6.4, westVillage.z + 28 / CAMPUS_SCALE / 2 + 1, 0, 9, 1.05, GOLD, NAVY);
 
-  const zbar = block(b, 33.777558, -84.404843, 30, 16, 12, 'brickDark');
-  b.box(true, 'pane', 22, 6, 0.1, zbar.x, 5.2, zbar.z + 8.4);
-  note(avoid, zbar, 18);
+  const zbar = fit(b, -537, -330, 39.6, 22.0, 14, 'brickDark');
+  note(avoid, zbar, 24);
   mark(markers, zbar, 'Zbar Hall');
-  placeSign(b.core, 'ZBAR HALL', zbar.x, 8.2, zbar.z + 9, 0, 8, 1.05, '#f7f4ee', '#6e322c');
+  placeSign(b.core, 'ZBAR HALL', zbar.x, 8.2, zbar.z + 22 / CAMPUS_SCALE / 2 + 1, 0, 8, 1.05, '#f7f4ee', '#6e322c');
 
-  const centerNorth = block(b, 33.780361, -84.402495, 26, 14, 11, 'brick');
-  const centerSouth = block(b, 33.77985, -84.401862, 26, 14, 11, 'brick');
-  note(avoid, centerNorth, 16);
-  note(avoid, centerSouth, 16);
-  mark(markers, { x: (centerNorth.x + centerSouth.x) / 2, z: (centerNorth.z + centerSouth.z) / 2 }, 'Center Street Apt');
+  const centerNorth = fit(b, -407, -511, 42.9, 10.4, 14, 'brick');
+  const centerSouth = fit(b, -372, -478, 60.7, 10.4, 14, 'brick');
+  note(avoid, centerNorth, 24);
+  note(avoid, centerSouth, 32);
+  mark(markers, unscaled(-385, -495), 'Center Street Apt');
   placeSign(b.core, 'CENTER STREET', centerNorth.x, 7.2, centerNorth.z + 8, 0, 8, 1, GOLD, NAVY);
   placeSign(b.core, 'CENTER STREET', centerSouth.x, 7.2, centerSouth.z + 8, 0, 8, 1, GOLD, NAVY);
 
-  const gtpd = block(b, 33.781228, -84.403315, 20, 14, 8, 'brick');
-  b.box(true, 'trim', 20.4, 1.1, 14.4, gtpd.x, 8.4, gtpd.z);
-  b.box(true, 'gold', 3.2, 3.2, 0.2, gtpd.x, 4.2, gtpd.z + 7.2);
-  note(avoid, gtpd, 14);
+  const gtpd = fit(b, -458, -569, 42.0, 11.4, 8, 'brick');
+  b.box(true, 'gold', 3.2, 3.2, 0.2, gtpd.x, 4.2, gtpd.z + 6);
+  note(avoid, gtpd, 24);
   mark(markers, gtpd, 'GTPD');
   placeSign(b.core, 'GTPD', gtpd.x, 6.2, gtpd.z + 7.6, 0, 6, 1.15, '#f0d78c', '#003057');
 
-  const curran = deck(b, 33.77655, -84.4057, 46, 32, 5);
-  note(avoid, curran, 26);
+  const curran = deckC(b, -576, -437, 43.1, 48.0, 5);
+  note(avoid, curran, 32);
   mark(markers, curran, 'Curran Deck');
 
-  const halls: [number, number, number, number, number, MatId, string][] = [
-    [33.7779, -84.40415, 34, 14, 12, 'brick', 'Folk'],
-    [33.77695, -84.40385, 30, 14, 11, 'brick', 'Maulding'],
-    [33.77615, -84.40365, 28, 13, 11, 'brickDark', 'Armstrong'],
-    [33.77655, -84.40515, 26, 14, 10, 'brick', 'Freeman'],
-    [33.7758, -84.40535, 32, 15, 13, 'brickDark', 'Crecine'],
-  ];
-  for (const [lat, lng, w, d, h, mat, label] of halls) {
-    const p = block(b, lat, lng, w, d, h, mat);
-    note(avoid, p, Math.max(w, d) * 0.55);
-    mark(markers, p, label);
-  }
-  const nelson = courtyard(b, 33.7774, -84.40485, 40, 28, 11, 'brick', 0.2);
-  note(avoid, nelson, 24);
+  const maulding = fit(b, -576, -296, 32.7, 50.0, 16, 'brick');
+  const crecine = fit(b, -470, -498, 52.6, 42.4, 13, 'brickDark', -56 * DEG);
+  const freeman = fit(b, -490, -333, 15.0, 22.2, 10, 'brick');
+  const nelson = fit(b, -570, -371, 62.2, 54.7, 13, 'brick');
+  note(avoid, maulding, 20);
+  note(avoid, crecine, 32);
+  note(avoid, freeman, 32);
+  note(avoid, nelson, 28);
+  mark(markers, maulding, 'Maulding');
+  mark(markers, crecine, 'Crecine');
+  mark(markers, freeman, 'Freeman');
   mark(markers, nelson, 'Nelson-Shell');
 
-  const couch = linedField(b, 33.778394, -84.402942, 78, 58, 4);
-  note(avoid, couch, 52);
+  const couch = fit(b, -435, -391, 81.0, 141.0, 0.2, 'grass', 0, false);
+  b.box(true, 'lineWhite', 81 / CAMPUS_SCALE * 0.92, 0.02, 0.12, couch.x, 0.22, couch.z);
+  b.box(true, 'lineWhite', 0.12, 0.02, 141 / CAMPUS_SCALE * 0.92, couch.x, 0.22, couch.z);
+  note(avoid, couch, 80);
   mark(markers, couch, 'Burger Bowl');
-  for (let i = 0; i < 10; i++) {
-    const a = (i / 10) * Math.PI * 2;
-    tree(b, 'oak', couch.x + Math.cos(a) * 46, couch.z + Math.sin(a) * 36, 1.15, a, true);
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    tree(b, 'oak', couch.x + Math.cos(a) * (48 / CAMPUS_SCALE), couch.z + Math.sin(a) * (76 / CAMPUS_SCALE), 1.15, a, true);
   }
 
-  const stamps = linedField(b, 33.77395, -84.40535, 96, 62, 5);
-  note(avoid, stamps, 62);
+  const stamps = fit(b, -478, -284, 114.3, 49.5, 0.16, 'grass', 0, false);
+  b.box(true, 'lineWhite', 100 / CAMPUS_SCALE, 0.02, 0.12, stamps.x, 0.2, stamps.z);
+  note(avoid, stamps, 70);
   mark(markers, stamps, 'Stamps Field');
-  const pit = rot(stamps.x, stamps.z, 58, 8, 0);
-  b.box(true, 'stucco', 18, 0.12, 10, pit.x, 0.1, pit.z);
-  b.box(true, 'trim', 0.08, 1.1, 9, pit.x, 0.7, pit.z);
-  b.box(true, 'lineWhite', 16, 0.02, 0.1, pit.x, 0.18, pit.z);
 
   const whitehead = block(b, 33.77465, -84.40255, 42, 22, 12, 'marble');
   b.box(true, 'glass', 36, 6, 0.12, whitehead.x, 5, whitehead.z + 11.2);
@@ -374,8 +425,11 @@ function northCentral(b: Builder, markers: Marker[], avoid: Avoid[], rand: () =>
   note(avoid, gtriB, 22);
   mark(markers, gtriA, 'GTRI');
 
-  const dalney = deck(b, 33.7804, -84.40245, 52, 34, 6);
-  const northDeck = deck(b, 33.77965, -84.40035, 48, 36, 5);
+  const dalney = deckC(b, -304, -496, 47.9, 33.9, 6);
+  const northDeck = deckC(b, -196, -499, 54.9, 34.9, 5);
+  const crcDeck = deckC(b, -489, -245, 90.4, 28.8, 4);
+  note(avoid, crcDeck, 50);
+  mark(markers, crcDeck, 'CRC Deck');
   note(avoid, dalney, 30);
   note(avoid, northDeck, 28);
   mark(markers, dalney, 'Dalney W22');
@@ -396,17 +450,16 @@ function northCentral(b: Builder, markers: Marker[], avoid: Avoid[], rand: () =>
   note(avoid, eco, 36);
   mark(markers, eco, 'Eco-Commons');
 
-  const kendeda = ll(33.7785, -84.3995);
-  mass(b, kendeda.x, kendeda.z, 34, 20, 11, 'glass');
-  b.box(true, 'terracotta', 52, 0.55, 34, kendeda.x, 11.22, kendeda.z);
-  b.box(true, 'gold', 46, 0.1, 28, kendeda.x, 11.55, kendeda.z);
+  const kendeda = fit(b, -253, -412, 20.3, 39.3, 11, 'glass');
+  b.box(true, 'terracotta', 20.3 / CAMPUS_SCALE + 4, 0.55, 39.3 / CAMPUS_SCALE + 2, kendeda.x, 11.22, kendeda.z);
+  b.box(true, 'gold', 18 / CAMPUS_SCALE, 0.1, 30 / CAMPUS_SCALE, kendeda.x, 11.55, kendeda.z);
   for (const [ox, oz] of [
-    [-22, -14],
-    [22, -14],
-    [-22, 14],
-    [22, 14],
-    [-22, 0],
-    [22, 0],
+    [-14, -28],
+    [14, -28],
+    [-14, 28],
+    [14, 28],
+    [-14, 0],
+    [14, 0],
   ] as const) {
     b.box(true, 'trim', 0.45, 11.3, 0.45, kendeda.x + ox, 5.65, kendeda.z + oz);
   }
@@ -415,10 +468,12 @@ function northCentral(b: Builder, markers: Marker[], avoid: Avoid[], rand: () =>
   placeSign(b.core, 'KENDEDA', kendeda.x, 8.2, kendeda.z + 12, 0, 8, 1.15, '#3d2914', '#f3e6cf');
 
   const crb = block(b, 33.7771, -84.40115, 40, 22, 15, 'concrete');
-  const ebb = block(b, 33.77915, -84.39745, 44, 26, 18, 'glass');
-  const howey = block(b, 33.77735, -84.39845, 52, 24, 16, 'brick');
-  const mrdc = block(b, 33.7765, -84.40015, 36, 22, 14, 'concrete');
-  const callaway = block(b, 33.7761, -84.39925, 32, 20, 13, 'brick');
+  const ebb = fit(b, -193, -544, 58.0, 28.6, 20, 'glass');
+  const howeyW = fit(b, -207, -324, 36.7, 28.0, 16, 'brick');
+  const howey = fit(b, -176, -324, 14.7, 39.0, 16, 'brick');
+  const mrdc = fit(b, -305, -295, 68.7, 34.8, 16, 'concrete', 49 * DEG);
+  const callaway = fit(b, -351, -336, 25.9, 55.8, 13, 'brick');
+  note(avoid, howeyW, 24);
   note(avoid, crb, 24);
   note(avoid, ebb, 26);
   note(avoid, howey, 28);
@@ -426,9 +481,9 @@ function northCentral(b: Builder, markers: Marker[], avoid: Avoid[], rand: () =>
   note(avoid, callaway, 20);
   mark(markers, crb, 'Centennial');
   mark(markers, ebb, 'EBB');
-  const bio = ll(33.778874, -84.396626);
-  b.box(true, 'paver', 18, 0.06, 16, bio.x, 0.08, bio.z);
-  b.box(true, 'grass', 10, 0.05, 8, bio.x, 0.1, bio.z);
+  const bio = fit(b, -96, -417, 24.0, 25.3, 0.18, 'grass', 0, false);
+  b.box(true, 'paver', 2.2, 0.04, 25.3 / CAMPUS_SCALE * 0.86, bio.x, 0.16, bio.z);
+  b.box(true, 'paver', 24 / CAMPUS_SCALE * 0.86, 0.04, 2.2, bio.x, 0.16, bio.z);
   note(avoid, bio, 12);
   mark(markers, bio, 'BioQuad');
   placeSign(b.core, 'BIOTECH QUAD', bio.x, 2.4, bio.z + 9, 0, 8, 1.05, '#f7f4ee', '#1d4a32');
@@ -436,18 +491,21 @@ function northCentral(b: Builder, markers: Marker[], avoid: Avoid[], rand: () =>
   mark(markers, mrdc, 'MRDC');
   mark(markers, callaway, 'Callaway');
 
-  const whitaker = block(b, 33.7787, -84.39705, 34, 20, 15, 'brick');
+  const whitaker = fit(b, -110, -393, 43.2, 17.7, 15, 'brick');
   const mse = block(b, 33.7795, -84.39605, 40, 22, 17, 'glass');
-  const ford = block(b, 33.77855, -84.39525, 38, 22, 16, 'concrete');
+  const ford = fit(b, -64, -416, 37.9, 74.1, 16, 'concrete');
+  const ibb = fit(b, -133, -426, 41.8, 56.0, 20, 'brick');
+  note(avoid, ibb, 32);
+  mark(markers, ibb, 'IBB');
   note(avoid, whitaker, 22);
   note(avoid, mse, 24);
   note(avoid, ford, 24);
   mark(markers, whitaker, 'Whitaker');
   mark(markers, mse, 'MS&E');
   mark(markers, ford, 'Ford ES&T');
-  const coc = block(b, 33.777449, -84.397353, 22, 16, 16, 'glass');
-  b.box(true, 'brick', 22.4, 2.2, 16.4, coc.x, 15.2, coc.z);
-  b.box(true, 'gold', 14, 0.35, 0.2, coc.x, 12.4, coc.z + 8.3);
+  const coc = fit(b, -133, -322, 38.8, 39.2, 16, 'glass');
+  b.box(true, 'brick', 38.8 / CAMPUS_SCALE + 0.6, 2.2, 39.2 / CAMPUS_SCALE + 0.6, coc.x, 15.2, coc.z);
+  b.box(true, 'gold', 18, 0.35, 0.2, coc.x, 12.4, coc.z + 18);
   note(avoid, coc, 16);
   mark(markers, coc, 'CoC');
   placeSign(b.core, 'COLLEGE OF COMPUTING', coc.x, 9.4, coc.z + 8.6, 0, 12, 1.05, '#f0d78c', '#003057');
@@ -460,12 +518,28 @@ function northCentral(b: Builder, markers: Marker[], avoid: Avoid[], rand: () =>
   scatter(b, house.x - 34, house.z - 30, house.x + 36, house.z + 28, 18, 'oak', rand, [{ ...house, r: 14 }, ...avoid]);
 }
 
+function techGreen(b: Builder, markers: Marker[], avoid: Avoid[]): void {
+  const p = unscaled(-136, -146);
+  const w = 44.5 / CAMPUS_SCALE;
+  const d = 67 / CAMPUS_SCALE;
+  b.box(true, 'grass', w, 0.14, d, p.x, 0.08, p.z);
+  b.box(true, 'paver', 2.6, 0.05, d * 0.9, p.x, 0.16, p.z);
+  b.box(true, 'paver', w * 0.9, 0.05, 2.6, p.x, 0.16, p.z);
+  const diag = Math.hypot(w, d) * 0.62;
+  b.box(true, 'paver', 2.2, 0.05, diag, p.x, 0.17, p.z, { ry: Math.atan2(w, d) });
+  b.box(true, 'paver', 2.2, 0.05, diag, p.x, 0.17, p.z, { ry: -Math.atan2(w, d) });
+  note(avoid, p, 40);
+  void markers;
+}
+
 function northEast(b: Builder, markers: Marker[], avoid: Avoid[]): void {
-  const track = ll(33.77755, -84.3923);
-  b.box(true, 'grass', 52, 0.08, 86, track.x, 0.06, track.z);
-  oval(b, track.x, track.z, 28, 46, 7.2, 'stucco', 0.12);
-  oval(b, track.x, track.z, 24.5, 41.5, 2.4, 'water', 0.16);
-  b.box(true, 'lineWhite', 0.12, 0.02, 70, track.x, 0.18, track.z);
+  const track = unscaled(2, -474);
+  const ew = 102.6 / CAMPUS_SCALE;
+  const ns = 54.4 / CAMPUS_SCALE;
+  b.box(true, 'grass', ew, 0.08, ns, track.x, 0.06, track.z);
+  oval(b, track.x, track.z, ew * 0.42, ns * 0.34, 7.2, 'stucco', 0.12);
+  oval(b, track.x, track.z, ew * 0.34, ns * 0.24, 2.4, 'water', 0.16);
+  b.box(true, 'lineWhite', ew * 0.62, 0.02, 0.12, track.x, 0.18, track.z);
   note(avoid, track, 56);
   mark(markers, track, 'Griffin Track');
 
@@ -478,7 +552,7 @@ function northEast(b: Builder, markers: Marker[], avoid: Avoid[]): void {
   note(avoid, practice, 58);
   mark(markers, practice, 'Practice Field');
 
-  const chandler = diamond(b, 33.77765, -84.394614, 1, 0.4);
+  const chandler = diamondAt(b, 7, -340, 85.2, 79.0, 0.4);
   note(avoid, chandler, 46);
   mark(markers, chandler, 'Baseball Field');
   placeSign(b.core, 'RUSS CHANDLER', chandler.x, 4.2, chandler.z + 36, 0.4, 9, 1.15, NAVY, GOLD);
@@ -493,11 +567,11 @@ function northEast(b: Builder, markers: Marker[], avoid: Avoid[]): void {
   note(avoid, mewborn, 34);
   mark(markers, mewborn, 'Mewborn Field');
 
-  const mcc = ll(33.780686, -84.392788);
-  b.cyl(true, 'concrete', 38, 38, 0.2, mcc.x, 0.12, mcc.z, {}, 20);
-  b.cyl(true, 'steel', 30, 32, 14, mcc.x, 7.1, mcc.z, {}, 20, true);
-  b.cyl(true, 'trim', 24, 30, 6, mcc.x, 16.2, mcc.z, {}, 16);
-  b.cyl(true, 'steel', 12, 22, 4.5, mcc.x, 20.8, mcc.z, {}, 14);
+  const mcc = unscaled(109, -530);
+  b.cyl(true, 'concrete', 58, 60, 0.2, mcc.x, 0.12, mcc.z, {}, 20);
+  b.cyl(true, 'steel', 46, 50, 14, mcc.x, 7.1, mcc.z, {}, 20, true);
+  b.cyl(true, 'trim', 36, 46, 6, mcc.x, 16.2, mcc.z, {}, 16);
+  b.cyl(true, 'steel', 18, 34, 4.5, mcc.x, 20.8, mcc.z, {}, 14);
   b.cyl(true, 'gold', 1.2, 3.2, 2.4, mcc.x, 24, mcc.z, {}, 8);
   note(avoid, mcc, 36);
   mark(markers, mcc, 'McCamish');
@@ -519,21 +593,20 @@ function northEast(b: Builder, markers: Marker[], avoid: Avoid[]): void {
 }
 
 function southEast(b: Builder, markers: Marker[], avoid: Avoid[]): void {
-  const peters = deck(b, 33.77455, -84.3913, 70, 42, 5, 0.08, 'courts');
+  const peters = deckC(b, 67, -164, 107, 31.5, 5, -105 * DEG);
   note(avoid, peters, 38);
   mark(markers, peters, 'Peters Deck');
   placeSign(b.core, 'PETERS DECK', peters.x, 12, peters.z + 24, 0.1, 8, 1.15, NAVY, GOLD);
 
-  const towers = block(b, 33.7745, -84.3899, 22, 18, 32, 'brick');
-  const towersB = block(b, 33.7745, -84.38955, 18, 16, 28, 'brickDark');
-  const glenn = courtyard(b, 33.77355, -84.39075, 36, 24, 12, 'brick');
-  const harrison = courtyard(b, 33.7731, -84.3895, 34, 22, 11, 'brickDark', 0.1);
-  const howell = block(b, 33.7742, -84.3894, 30, 14, 12, 'brick');
-  const smith = courtyard(b, 33.77295, -84.3902, 32, 22, 11, 'brick');
-  const brittain = block(b, 33.772446, -84.39126, 28, 20, 8, 'brick');
+  const towers = fit(b, 204, -67, 18.5, 45.9, 28, 'brick');
+  const glenn = fit(b, 171, -66, 18.8, 48.4, 13, 'brick');
+  const harrison = fit(b, 203, -23, 19.0, 28.9, 11, 'brickDark');
+  const howell = fit(b, 205, 18, 19.1, 26.1, 12, 'brick');
+  const smith = fit(b, 190, 46, 45.9, 26.2, 13, 'brick');
+  const brittain = fit(b, 188, -3, 20.0, 26.6, 9, 'brick');
   b.box(true, 'grass', 36, 0.08, 28, brittain.x, 0.06, brittain.z);
   b.box(true, 'paver', 3, 0.04, 22, brittain.x, 0.1, brittain.z);
-  for (const p of [towers, towersB, glenn, harrison, howell, smith, brittain]) note(avoid, p, 16);
+  for (const p of [towers, glenn, harrison, howell, smith, brittain]) note(avoid, p, 22);
   mark(markers, towers, 'Towers');
   mark(markers, glenn, 'Glenn');
   mark(markers, harrison, 'Harrison');
@@ -552,11 +625,7 @@ function academicCore(b: Builder, markers: Marker[], avoid: Avoid[]): void {
     [33.77405, -84.3973, 30, 16, 12, 'brick', 'French'],
     [33.77345, -84.3978, 28, 16, 13, 'brick', 'Caddell'],
     [33.7722, -84.39745, 34, 18, 14, 'brickDark', 'Bunger-Henry'],
-    [33.7757, -84.3944, 36, 20, 15, 'brick', 'Boggs'],
-    [33.77495, -84.3988, 40, 24, 12, 'brick', 'Ferst Center'],
     [33.77465, -84.3981, 26, 16, 11, 'concrete', 'Smithgall'],
-    [33.774599, -84.401638, 32, 18, 10, 'trim', 'Exhibition Hall'],
-    [33.775436, -84.401228, 48, 26, 14, 'concrete', 'Instructional Center'],
     [33.77535, -84.4022, 40, 22, 13, 'brick', 'Groseclose'],
     [33.77515, -84.4017, 22, 14, 10, 'brickDark', 'ISyE Annex'],
   ];
@@ -566,6 +635,27 @@ function academicCore(b: Builder, markers: Marker[], avoid: Avoid[]): void {
     mark(markers, p, label);
   }
 
+  const boggs = fit(b, -265, -199, 32.3, 65.7, 16, 'brick');
+  const ferst = fit(b, -237, -174, 23.9, 41.6, 12, 'brick');
+  const exhibit = fit(b, -367, -142, 45.6, 31.3, 10, 'trim');
+  const ic = fit(b, -347, -195, 28.6, 38.4, 16, 'concrete');
+  const leer = fit(b, -127, -220, 37.0, 54.6, 16, 'brick');
+  const woodN = fit(b, -629, -449, 29.9, 26.3, 16, 'brick');
+  const woodS = fit(b, -629, -417, 32.3, 26.1, 16, 'brickDark');
+  note(avoid, boggs, 36);
+  note(avoid, ferst, 24);
+  note(avoid, exhibit, 26);
+  note(avoid, ic, 24);
+  note(avoid, leer, 30);
+  note(avoid, woodN, 20);
+  note(avoid, woodS, 20);
+  mark(markers, boggs, 'Boggs');
+  mark(markers, ferst, 'Ferst Center');
+  mark(markers, exhibit, 'Exhibition Hall');
+  mark(markers, ic, 'Instructional Center');
+  mark(markers, leer, 'Van Leer');
+  mark(markers, woodN, 'Woodruff');
+
   const whistle = ll(33.77455, -84.3938);
   mass(b, whistle.x, whistle.z, 14, 12, 8, 'brick');
   b.cyl(true, 'metal', 0.55, 0.7, 14, whistle.x + 4, 7, whistle.z - 2, {}, 8, true);
@@ -573,10 +663,9 @@ function academicCore(b: Builder, markers: Marker[], avoid: Avoid[]): void {
   note(avoid, whistle, 12);
   mark(markers, whistle, 'Holland Whistle');
 
-  const icSign = ll(33.775436, -84.401228);
-  placeSign(b.core, 'INSTRUCTIONAL CENTER', icSign.x, 7.2, icSign.z + 16, 0, 12, 1.05, '#f7f4ee', '#2a3036');
-  const exhibit = ll(33.774599, -84.401638);
-  placeSign(b.core, 'EXHIBITION HALL', exhibit.x, 6.2, exhibit.z + 12, 0, 10, 1.05, GOLD, NAVY);
-  placeSign(b.core, 'SKILES', A.skiles.x, 8, A.skiles.z + 24, 0, 6, 1.1, '#f4efe4', '#6e322c');
-  placeSign(b.core, 'FERST CENTER', ll(33.77495, -84.3988).x, 7, ll(33.77495, -84.3988).z + 14, 0, 8, 1.1, GOLD, NAVY);
+  placeSign(b.core, 'INSTRUCTIONAL CENTER', ic.x, 7.2, ic.z + 20, 0, 12, 1.05, '#f7f4ee', '#2a3036');
+  placeSign(b.core, 'EXHIBITION HALL', exhibit.x, 6.2, exhibit.z + 16, 0, 10, 1.05, GOLD, NAVY);
+  placeSign(b.core, 'VAN LEER', leer.x, 8, leer.z + 28, 0, 8, 1.1, '#f4efe4', '#6e322c');
+  placeSign(b.core, 'SKILES', A.skiles.x, 8, A.skiles.z + 30, 0, 6, 1.1, '#f4efe4', '#6e322c');
+  placeSign(b.core, 'FERST CENTER', ferst.x, 7, ferst.z + 22, 0, 8, 1.1, GOLD, NAVY);
 }
