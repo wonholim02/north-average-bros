@@ -23,7 +23,8 @@ import { Builder } from './geom';
 import { plantLine, scatter, type PropKit } from './props';
 import { addRoad, bridgeEW, closestX, flat, flushRoads } from './roads';
 import type { Marker, Plot, RoadLine, ZoneBuild } from './types';
-import { FEATURE_EXPANDED_WORLD } from './flags';
+import { buildAtlantaRegion } from './atlantaRegion';
+import { FEATURE_ATLANTA_REGION, FEATURE_EXPANDED_WORLD } from './flags';
 
 const GOLD = '#f0d78c';
 const NAVY = '#003057';
@@ -113,6 +114,7 @@ export function buildAtlanta(mats: MaterialLib, props: PropKit): ZoneBuild {
   }
   campusDetail(b);
   fillCampus(b, roads, plots, markers, rand);
+  if (FEATURE_ATLANTA_REGION) buildAtlantaRegion(b, roads, plots, markers);
 
   const avoid = [
     { ...A.techTower, r: 34 },

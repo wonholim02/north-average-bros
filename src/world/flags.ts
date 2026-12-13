@@ -1,5 +1,9 @@
-/** Outer Atlanta and the Bay Area stay in the source, but they are not built while this is false. */
+/** The old combined Metro Atlanta + Bay Area world. Kept off so campus scale and the Bay stay put. */
 export const FEATURE_EXPANDED_WORLD = false;
+
+/** Compact, drivable Metro Atlanta around the Georgia Tech core. The Bay Area stays off. */
+export const FEATURE_ATLANTA_REGION = true;
+export const FEATURE_BAY_AREA = false;
 
 /**
  * Horizontal scale of the Georgia Tech campus when the expanded world is off.

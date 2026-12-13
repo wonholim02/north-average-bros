@@ -1,4 +1,4 @@
-import { FEATURE_EXPANDED_WORLD } from '../world/flags';
+import { FEATURE_ATLANTA_REGION, FEATURE_EXPANDED_WORLD } from '../world/flags';
 import type { Marker, Plot, RoadLine } from '../world/types';
 
 const SUBTLE = new Set([
@@ -129,7 +129,7 @@ export function drawCampusScene(
       ctx.fillStyle = force ? '#f0d78c' : '#f7f3ea';
       ctx.fillText(text, sx, sy - 4);
     };
-    const markers = state.markers.filter((marker) => FEATURE_EXPANDED_WORLD || !OFF_CAMPUS.has(marker.label));
+    const markers = state.markers.filter((marker) => FEATURE_ATLANTA_REGION || FEATURE_EXPANDED_WORLD || !OFF_CAMPUS.has(marker.label));
     for (const marker of markers) {
       if (!marker.priority) continue;
       labelOf(marker.x, marker.z, marker.label, opt.circular ? 10 : 12, true);

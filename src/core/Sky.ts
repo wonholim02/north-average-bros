@@ -27,8 +27,8 @@ const frag = /* glsl */ `
   void main() {
     vec3 dir = normalize(vWorld - cameraPosition);
     float h = dir.y;
-    vec3 col = mix(horizon, zenith, smoothstep(0.0, 0.72, h));
-    col = mix(vec3(0.55, 0.68, 0.82), col, smoothstep(-0.05, 0.22, h));
+    vec3 col = mix(horizon, zenith, smoothstep(0.02, 0.62, h));
+    col = mix(horizon * vec3(0.9, 0.94, 0.9), col, smoothstep(-0.08, 0.18, h));
     float sun = pow(max(dot(dir, sunDir), 0.0), 900.0);
     col += vec3(1.0, 0.95, 0.85) * sun;
     float cloud = sin(dir.x * 9.0 + dir.z * 4.0) * sin(dir.z * 7.0 - dir.x * 3.0);
@@ -46,7 +46,7 @@ export function installSky(scene: Scene, renderer: WebGLRenderer): { follow: (x:
     uniforms: {
       sunDir: { value: sunDir },
       zenith: { value: new Color('#2d74c4') },
-      horizon: { value: new Color('#c5dff6') },
+      horizon: { value: new Color('#d5e0ea') },
     },
     vertexShader: vert,
     fragmentShader: frag,

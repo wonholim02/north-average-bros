@@ -1,4 +1,5 @@
-import { unscaled } from './flags';
+import { atlantaLandmarkPoints } from './atlantaRegion';
+import { FEATURE_ATLANTA_REGION, unscaled } from './flags';
 
 export type GtLandmark = { id: string; name: string; x: number; z: number; r: number };
 
@@ -45,6 +46,7 @@ export function gtLandmarks(): GtLandmark[] {
     { id: 'coc', name: 'CoC', ...u(-133, -322), r: 22 },
     { id: 'bio', name: 'BioQuad', ...u(-96, -417), r: 18 },
     { id: 'paloma', name: 'Paloma West Midtown', ...u(-617, -110), r: 36 },
+    ...(FEATURE_ATLANTA_REGION ? atlantaLandmarkPoints() : []),
   ];
 }
 

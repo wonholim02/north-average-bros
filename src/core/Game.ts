@@ -30,7 +30,7 @@ import { CampusActivities } from '../gameplay/campusActivities';
 import { scaleCampusInterior } from '../world/compact';
 import { buildAtlanta } from '../world/atlanta';
 import { buildCalifornia } from '../world/california';
-import { FEATURE_EXPANDED_WORLD } from '../world/flags';
+import { FEATURE_ATLANTA_REGION, FEATURE_BAY_AREA, FEATURE_EXPANDED_WORLD } from '../world/flags';
 import { createProps } from '../world/props';
 import { PhotorealisticTilesLayer } from '../world/PhotorealisticTilesLayer';
 import { buildInteriors, type InteriorRoom } from '../world/interiors';
@@ -151,7 +151,7 @@ export class Game {
     const atlanta = buildAtlanta(mats, props);
     this.onProgress(0.68, FEATURE_EXPANDED_WORLD ? 'Crossing the bay to San Francisco…' : 'Setting the campus fence…');
     await frame();
-    const california = FEATURE_EXPANDED_WORLD ? buildCalifornia(mats, props) : null;
+    const california = FEATURE_EXPANDED_WORLD && FEATURE_BAY_AREA ? buildCalifornia(mats, props) : null;
     this.onProgress(0.84, 'Parking the Teslas…');
     this.zones = [this.bootZone(atlanta), ...(california ? [this.bootZone(california)] : [])];
     this.arsenal = new Arsenal(this.chemicals);
@@ -572,8 +572,8 @@ export class Game {
     this.tiles.update(this.camera, this.renderer, tilesOn);
     if (atlanta) atlanta.build.core.visible = !(tilesOn && this.tiles.covering);
     if (this.scripted) {
-      this.fog.near = 2800;
-      this.fog.far = 8000;
+      this.fog.near = FEATURE_ATLANTA_REGION ? 380 : 2800;
+      this.fog.far = FEATURE_ATLANTA_REGION ? 1500 : 8000;
       revealZone(this.active.build.root);
     } else {
       cullZone(this.active.build.root, here.x, here.z, this.quality);
@@ -729,7 +729,17 @@ export class Game {
   }
 
   private fitFog(): void {
-    const far = this.quality === 'low' ? 190 : this.quality === 'medium' ? 330 : 500;
+    const far = FEATURE_ATLANTA_REGION
+      ? this.quality === 'low'
+        ? 320
+        : this.quality === 'medium'
+          ? 620
+          : 980
+      : this.quality === 'low'
+        ? 190
+        : this.quality === 'medium'
+          ? 330
+          : 500;
     this.fog.near = far * 0.4;
     this.fog.far = far;
   }

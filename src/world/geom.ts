@@ -31,9 +31,9 @@ function track(parent: Object3D, mesh: Object3D, x: number, z: number, lod: bool
 export type GraphicsQuality = 'low' | 'medium' | 'high';
 
 const RANGES: Record<GraphicsQuality, { full: number; far: number }> = {
-  low: { full: 200, far: 200 },
-  medium: { full: 340, far: 340 },
-  high: { full: 520, far: 520 },
+  low: { full: 240, far: 320 },
+  medium: { full: 460, far: 620 },
+  high: { full: 780, far: 1100 },
 };
 
 export function cullRadius(quality: GraphicsQuality): number {
