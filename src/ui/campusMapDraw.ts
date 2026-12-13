@@ -1,4 +1,20 @@
+import { FEATURE_EXPANDED_WORLD } from '../world/flags';
 import type { Marker, Plot, RoadLine } from '../world/types';
+
+const OFF_CAMPUS = new Set([
+  'H Mart Duluth',
+  'Peachtree Spire',
+  'Peachtree Plaza',
+  'Benz Stadium',
+  'Centennial Park',
+  'Buckhead',
+  'Emory',
+  'ATL',
+  'Paloma',
+  'Tech Square',
+  'Duluth',
+  'SkyView',
+]);
 
 export type MapCar = { x: number; z: number; yaw?: number };
 
@@ -17,6 +33,7 @@ export function drawCampusScene(
     plots: Plot[];
     markers: Marker[];
     cars: MapCar[];
+    waypoint?: { x: number; z: number } | null;
   },
   opt: { circular?: boolean; labels: boolean; north?: boolean },
 ): void {
@@ -80,6 +97,7 @@ export function drawCampusScene(
       if (plot.label) labelOf(plot.x, plot.z, plot.label, opt.circular ? 10 : 13);
     }
     for (const marker of state.markers) {
+      if (!FEATURE_EXPANDED_WORLD && OFF_CAMPUS.has(marker.label)) continue;
       labelOf(marker.x, marker.z, marker.label, opt.circular ? 10 : 12);
     }
   }
@@ -94,6 +112,27 @@ export function drawCampusScene(
     ctx.fillStyle = '#7eb6e8';
     ctx.fillRect(-2, -3, 4, 3);
     ctx.restore();
+  }
+
+  let waypointOutside = false;
+  let waypointAngle = 0;
+  if (state.waypoint) {
+    const wp = project(state.waypoint.x, state.waypoint.z);
+    const dx = wp.x - cX;
+    const dy = wp.y - cY;
+    const rim = (opt.circular ? Math.min(width, height) / 2 - 16 : Math.min(width, height) / 2 - 36);
+    const dist = Math.hypot(dx, dy);
+    waypointOutside = dist > rim;
+    waypointAngle = Math.atan2(dx, dy);
+    if (!waypointOutside) {
+      ctx.fillStyle = '#f0d24a';
+      ctx.beginPath();
+      ctx.arc(wp.x, wp.y, opt.circular ? 4 : 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#003057';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
   }
 
   const player = project(state.x, state.z);
@@ -112,6 +151,23 @@ export function drawCampusScene(
   ctx.fill();
   ctx.restore();
   ctx.restore();
+
+  if (state.waypoint && waypointOutside) {
+    const rim = Math.min(width, height) / 2 - (opt.circular ? 16 : 36);
+    const ax = cX + Math.sin(waypointAngle) * rim;
+    const ay = cY + Math.cos(waypointAngle) * rim;
+    ctx.save();
+    ctx.translate(ax, ay);
+    ctx.rotate(-waypointAngle);
+    ctx.fillStyle = '#f0d24a';
+    ctx.beginPath();
+    ctx.moveTo(0, -8);
+    ctx.lineTo(6, 6);
+    ctx.lineTo(-6, 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
 
   if (opt.circular && opt.north) {
     ctx.strokeStyle = 'rgba(240, 215, 140, 0.9)';
@@ -177,6 +233,10 @@ function paintPlot(
   ctx.fillStyle = fill;
   ctx.strokeStyle = stroke;
   ctx.lineWidth = 1;
+  if (plot.kind === 'lot') {
+    ctx.fillStyle = '#4a525a';
+    ctx.strokeStyle = '#d5d8de';
+  }
   if (plot.round) {
     ctx.beginPath();
     ctx.ellipse(0, 0, (plot.w / 2) * scale, (plot.d / 2) * scale, 0, 0, Math.PI * 2);

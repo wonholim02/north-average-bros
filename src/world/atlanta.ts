@@ -16,7 +16,8 @@ import { A, CORE, inCore, ll } from '../core/Coordinates';
 import { fieldTexture, type MaterialLib } from '../core/Materials';
 import { rng } from '../core/math';
 import { fillCampus } from './campusFill';
-import { addGround, placeJet, placeSign } from './dress';
+import { compactCampusZone } from './compact';
+import { addCampusPad, addGround, placeJet, placeSign } from './dress';
 import { Builder } from './geom';
 import { plantLine, scatter, type PropKit } from './props';
 import { addRoad, bridgeEW, closestX, flat, flushRoads } from './roads';
@@ -62,13 +63,10 @@ export function buildAtlanta(mats: MaterialLib, props: PropKit): ZoneBuild {
   const fifthZ = ll(33.77645, -84.3948).z;
   const tenthZ = ll(33.78105, -84.3948).z;
   const hx = (z: number) => closestX(hwy, z);
-  const west = ll(33.776, -84.4082).x;
-  const east = ll(33.774, -84.3886).x;
-  const south = naZ + 48;
-  const north = ll(33.7822, -84.3948).z - 28;
   if (!FEATURE_EXPANDED_WORLD) {
-    addGround(b.core, west - 8, north - 8, east + 8, south + 8, mats.grass);
-    campusFence(b, west, east, south, north);
+    const ring = campusRing();
+    addCampusPad(b.core, ring, mats.grass);
+    campusFence(b, ring);
   }
   if (FEATURE_EXPANDED_WORLD) addRoad(b, flat(hwy, 0.07), { width: 28, kind: 'highway', map: roads });
   if (FEATURE_EXPANDED_WORLD) {
@@ -144,25 +142,28 @@ export function buildAtlanta(mats: MaterialLib, props: PropKit): ZoneBuild {
 
   mark(A.techTower.x, A.techTower.z, 'Tech Tower');
   mark(A.bobbyDodd.x, A.bobbyDodd.z, 'Bobby Dodd');
-  mark(A.clough.x, A.clough.z, 'Clough');
+  mark(A.clough.x, A.clough.z, 'CULC');
   mark(A.klaus.x, A.klaus.z, 'Klaus');
   mark(A.library.x, A.library.z, 'Library');
   mark(A.skiles.x, A.skiles.z, 'Skiles');
   mark(A.crc.x, A.crc.z, 'CRC');
-  mark(A.paloma1.x, A.paloma1.z, 'Paloma');
-  mark(A.scheller.x, A.scheller.z, 'Tech Square');
-  mark(A.spire.x, A.spire.z, 'Peachtree Spire');
-  mark(A.benz.x, A.benz.z, 'Benz Stadium');
-  mark(A.centennial.x, A.centennial.z, 'Centennial Park');
-  mark(A.westin.x, A.westin.z, 'Peachtree Plaza');
-  mark(A.buckhead.x, A.buckhead.z, 'Buckhead');
-  mark(A.emory.x, A.emory.z, 'Emory');
-  mark(A.duluth.x, A.duluth.z, 'H Mart Duluth');
-  mark(A.atl.x, A.atl.z, 'ATL');
+  mark((A.clough.x + A.library.x) / 2 + 18, (A.clough.z + A.library.z) / 2 + 50, 'Campanile');
+  if (FEATURE_EXPANDED_WORLD) {
+    mark(A.paloma1.x, A.paloma1.z, 'Paloma');
+    mark(A.scheller.x, A.scheller.z, 'Tech Square');
+    mark(A.spire.x, A.spire.z, 'Peachtree Spire');
+    mark(A.benz.x, A.benz.z, 'Benz Stadium');
+    mark(A.centennial.x, A.centennial.z, 'Centennial Park');
+    mark(A.westin.x, A.westin.z, 'Peachtree Plaza');
+    mark(A.buckhead.x, A.buckhead.z, 'Buckhead');
+    mark(A.emory.x, A.emory.z, 'Emory');
+    mark(A.duluth.x, A.duluth.z, 'H Mart Duluth');
+    mark(A.atl.x, A.atl.z, 'ATL');
+  }
 
   flushRoads();
   b.chunks.finalize(mats, props.geos, props.mats);
-  return {
+  const zone: ZoneBuild = {
     id: 'atlanta',
     root: b.root,
     core: b.core,
@@ -196,8 +197,12 @@ export function buildAtlanta(mats: MaterialLib, props: PropKit): ZoneBuild {
     ],
     teslas: [
       { x: A.techTower.x + 24, z: A.techTower.z + 72, yaw: -Math.PI / 2, style: 'sedan', color: 0xf4f1ea },
+      { x: A.techTower.x + 10, z: A.techTower.z + 78, yaw: -Math.PI / 2, style: 'bus', color: 0xf0d24a },
       { x: A.bobbyDodd.x + 40, z: A.bobbyDodd.z + 16, yaw: Math.PI / 2, style: 'cyber', color: 0xc5c8ce },
       { x: A.crc.x + 24, z: A.crc.z + 28, yaw: 0.4, style: 'sedan', color: 0x1c2430 },
+      { x: A.crc.x + 8, z: A.crc.z + 36, yaw: 0.2, style: 'bus', color: 0xf0d24a },
+      { x: (A.clough.x + A.library.x) / 2 + 34, z: (A.clough.z + A.library.z) / 2 + 58, yaw: 0.3, style: 'bus', color: 0xf0d24a },
+      { x: ll(33.77935, -84.40455).x + 16, z: ll(33.77935, -84.40455).z + 18, yaw: 1.1, style: 'bus', color: 0xf0d24a },
       ...(FEATURE_EXPANDED_WORLD
         ? [
             { x: A.paloma1.x + 18, z: A.paloma1.z + 46, yaw: 0.6, style: 'sedan' as const, color: 0x1c2430 },
@@ -218,6 +223,8 @@ export function buildAtlanta(mats: MaterialLib, props: PropKit): ZoneBuild {
     fog: 0xd5e0ea,
     sun: 0xfff3dd,
   };
+  compactCampusZone(zone);
+  return zone;
 }
 
 function districtAt(x: number, z: number): string {
@@ -263,42 +270,59 @@ function fillOutside(b: Builder, lines: { x: number; z: number }[][]): void {
   }
 }
 
-function campusFence(b: Builder, west: number, east: number, south: number, north: number): void {
-  const edges: [number, number, number, number][] = [
-    [west, south, east, south],
-    [west, north, east, north],
-    [west, south, west, north],
-    [east, south, east, north],
+/** Outer silhouette: 10th, Techwood, North Ave, the Northside curve. No Means St / TEP lobe. */
+function campusRing(): { x: number; z: number }[] {
+  const ring: [number, number][] = [
+    [33.7817, -84.4074],
+    [33.7817, -84.398],
+    [33.7817, -84.38815],
+    [33.776, -84.38815],
+    [33.77085, -84.3883],
+    [33.77085, -84.3933],
+    [33.76905, -84.39055],
+    [33.76905, -84.39255],
+    [33.77085, -84.3939],
+    [33.77085, -84.4087],
+    [33.7736, -84.40915],
+    [33.7764, -84.40905],
+    [33.779, -84.40855],
+    [33.7806, -84.40795],
   ];
-  for (const [x0, z0, x1, z1] of edges) {
-    const dx = x1 - x0;
-    const dz = z1 - z0;
+  return ring.map(([lat, lng]) => ll(lat, lng));
+}
+
+function campusFence(b: Builder, ring: { x: number; z: number }[]): void {
+  for (let e = 0; e < ring.length; e++) {
+    const a = ring[e];
+    const c = ring[(e + 1) % ring.length];
+    const dx = c.x - a.x;
+    const dz = c.z - a.z;
     const len = Math.hypot(dx, dz) || 1;
-    const steps = Math.max(1, Math.ceil(len / 7));
+    const steps = Math.max(1, Math.ceil(len / 8));
     const yaw = Math.atan2(dx, dz);
     for (let i = 0; i <= steps; i++) {
       const t = i / steps;
-      const x = x0 + dx * t;
-      const z = z0 + dz * t;
-      b.box(true, 'brick', 0.5, 2.15, 0.5, x, 1.08, z);
+      const x = a.x + dx * t;
+      const z = a.z + dz * t;
+      b.box(true, 'brick', 0.45, 1.7, 0.45, x, 0.85, z);
       if (i < steps) {
         const mx = x + dx / steps / 2;
         const mz = z + dz / steps / 2;
-        b.box(true, 'metal', 0.06, 0.08, 6.4, mx, 1.15, mz, { ry: yaw });
-        b.box(true, 'metal', 0.06, 0.08, 6.4, mx, 1.65, mz, { ry: yaw });
-        b.box(true, 'leaf', 0.85, 0.85, 6.6, mx, 0.45, mz, { ry: yaw });
+        const span = len / steps + 0.2;
+        b.box(true, 'metal', 0.06, 0.08, span, mx, 0.95, mz, { ry: yaw });
+        b.box(true, 'metal', 0.06, 0.08, span, mx, 1.4, mz, { ry: yaw });
+        b.box(true, 'leaf', 0.7, 0.55, span, mx, 0.3, mz, { ry: yaw });
       }
     }
-    const horiz = Math.abs(dx) >= Math.abs(dz);
     b.colliders.push({
-      x: (x0 + x1) / 2,
-      y: 1.35,
-      z: (z0 + z1) / 2,
-      hx: horiz ? len / 2 : 0.45,
-      hy: 1.35,
-      hz: horiz ? 0.45 : len / 2,
+      x: (a.x + c.x) / 2,
+      y: 0.9,
+      z: (a.z + c.z) / 2,
+      hx: 0.4,
+      hy: 0.9,
+      hz: len / 2,
       rx: 0,
-      ry: 0,
+      ry: yaw,
       rz: 0,
     });
   }

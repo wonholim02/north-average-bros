@@ -26,18 +26,26 @@ export class Tesla {
   private visualPitch = 0;
   private visualRoll = 0;
   private travel = 0;
-  readonly style: 'sedan' | 'cyber';
+  private readonly drop: number;
+  private readonly wheelBase: number;
+  readonly style: 'sedan' | 'cyber' | 'bus';
 
   constructor(physics: Physics, zone: ZoneId, spawn: TeslaSpawn, custom: Object3D | null) {
     this.zone = zone;
     this.style = spawn.style;
     this.yaw = spawn.yaw;
-    const y = spawn.y ?? 0.85;
+    const bus = spawn.style === 'bus';
+    const y = spawn.y ?? (bus ? 1.45 : 0.85);
+    this.drop = bus ? 1.45 : 0.85;
+    this.wheelBase = bus ? 6.4 : 2.85;
     this.body = physics.world.createRigidBody(
       RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(spawn.x, y, spawn.z).setRotation(yawQuat(spawn.yaw)),
     );
+    const hx = bus ? 1.28 : 0.95;
+    const hy = bus ? 1.25 : 0.55;
+    const hz = bus ? 5.3 : 2.25;
     this.collider = physics.world.createCollider(
-      RAPIER.ColliderDesc.cuboid(0.95, 0.55, 2.25)
+      RAPIER.ColliderDesc.cuboid(hx, hy, hz)
         .setFriction(0.8)
         .setCollisionGroups(pack(GROUP.CAR, GROUP.WORLD | GROUP.PLAYER | GROUP.PROJ | GROUP.CAR)),
       this.body,
@@ -47,7 +55,8 @@ export class Tesla {
     this.ctrl.enableAutostep(0.4, 0.3, true);
     this.ctrl.setMaxSlopeClimbAngle((42 * Math.PI) / 180);
     this.ctrl.setSlideEnabled(true);
-    this.root.add(custom ?? (spawn.style === 'cyber' ? buildCyber(spawn.color) : buildSedan(spawn.color)));
+    const stock = spawn.style === 'bus' ? buildStinger() : spawn.style === 'cyber' ? buildCyber(spawn.color) : buildSedan(spawn.color);
+    this.root.add(custom ?? stock);
     this.collectWheels(this.root);
     this.sync();
   }
@@ -80,8 +89,7 @@ export class Tesla {
     this.speed *= Math.exp(-0.22 * dt);
     this.speed = Math.max(-16, Math.min(64, this.speed));
     const sign = this.speed < -0.4 ? -1 : 1;
-    const wheelBase = 2.85;
-    this.yaw += (this.speed / wheelBase) * Math.tan(this.steerAngle * sign) * dt;
+    this.yaw += (this.speed / this.wheelBase) * Math.tan(this.steerAngle * sign) * dt;
     const fx = -Math.sin(this.yaw);
     const fz = -Math.cos(this.yaw);
     this.ctrl.computeColliderMovement(this.collider, { x: fx * this.speed * dt, y: -3 * dt, z: fz * this.speed * dt });
@@ -104,7 +112,7 @@ export class Tesla {
 
   sync(): void {
     const p = this.body.translation();
-    this.root.position.set(p.x, p.y - 0.85, p.z);
+    this.root.position.set(p.x, p.y - this.drop, p.z);
     this.root.rotation.set(this.visualPitch, this.yaw, this.visualRoll);
     const spin = this.travel / 0.34;
     for (const w of this.wheels) {
@@ -166,6 +174,36 @@ function buildSedan(color: number): Group {
   add(0.38, 0.1, 0.12, lamp, 0.58, 0.58, -2.22);
   add(1.5, 0.08, 0.08, tail, 0, 0.68, 2.22);
   g.add(wheel(-0.84, -1.42, true, 0.34), wheel(0.84, -1.42, true, 0.34), wheel(-0.84, 1.42, false, 0.34), wheel(0.84, 1.42, false, 0.34));
+  return g;
+}
+
+function buildStinger(): Group {
+  const g = new Group();
+  const gold = new MeshPhysicalMaterial({ color: 0xf0d24a, metalness: 0.55, roughness: 0.32, clearcoat: 0.6 });
+  const navy = new MeshStandardMaterial({ color: 0x003057, roughness: 0.45, metalness: 0.25 });
+  const glass = new MeshStandardMaterial({ color: 0xc5d8e4, metalness: 0.6, roughness: 0.08, transparent: true, opacity: 0.72 });
+  const lamp = new MeshStandardMaterial({ color: 0xfff6df, emissive: 0xfff2cc, emissiveIntensity: 0.9 });
+  const add = (w: number, h: number, d: number, mat: MeshStandardMaterial | MeshPhysicalMaterial, x: number, y: number, z: number) => {
+    const mesh = new Mesh(new BoxGeometry(w, h, d), mat);
+    mesh.position.set(x, y, z);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    g.add(mesh);
+  };
+  add(2.45, 1.15, 10.4, gold, 0, 1.35, 0);
+  add(2.5, 0.35, 10.5, navy, 0, 1.85, 0);
+  add(2.35, 0.7, 7.2, glass, 0, 2.35, -0.2);
+  add(2.2, 0.9, 1.5, navy, 0, 1.7, -4.3);
+  add(2.2, 0.9, 1.4, navy, 0, 1.7, 4.2);
+  add(1.6, 0.16, 0.12, lamp, 0, 1.15, -5.2);
+  add(1.5, 0.1, 0.1, lamp, 0, 1.2, 5.2);
+  add(2.15, 0.28, 1.6, gold, 0, 2.85, 0);
+  g.add(
+    wheel(-1.15, -3.4, true, 0.48),
+    wheel(1.15, -3.4, true, 0.48),
+    wheel(-1.15, 3.3, false, 0.48),
+    wheel(1.15, 3.3, false, 0.48),
+  );
   return g;
 }
 

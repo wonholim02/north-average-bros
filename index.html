@@ -132,11 +132,25 @@
         <div id="minimap-label">GEORGIA TECH</div>
       </div>
       <button id="btn-settings" type="button" aria-label="Settings">SETTINGS</button>
+      <div id="buzz-hud"><b id="buzz-points">0</b><span>BUZZ</span></div>
+      <div id="waypoint-hud" hidden><b>0 m</b><span>WAYPOINT</span></div>
+      <div id="mission-hud" hidden></div>
+      <div id="reticle" hidden></div>
       <div id="weapons">
-        <button id="weapon-slot" type="button"><span id="weapon-name">Fists</span></button>
-        <div id="weapon-bar" hidden></div>
+        <div id="weapon-bar"></div>
       </div>
-      <div id="hint">WASD move · Mouse look · Click attack · E vehicle · Q interact · M map · Tab weapons</div>
+      <div id="controls-bar">
+        <span><b>WASD</b> Move</span>
+        <span><b>Shift</b> Sprint</span>
+        <span><b>Space</b> Jump</span>
+        <span><b>Mouse</b> Look</span>
+        <span><b>LMB</b> Attack</span>
+        <span><b>E</b> Drive</span>
+        <span><b>Q</b> Interact</span>
+        <span><b>1–5</b> Weapons</span>
+        <span><b>M</b> Map</span>
+        <span><b>H</b> Controls</span>
+      </div>
       <div id="prompt" hidden></div>
       <div id="toast" hidden></div>
       <div id="speed" hidden>
@@ -193,7 +207,33 @@
           <button id="campus-map-close" type="button" aria-label="Close map">×</button>
         </header>
         <canvas id="campus-map-canvas"></canvas>
-        <footer>Drag to pan · Scroll to zoom · M, Esc, or × to close</footer>
+        <footer>
+          <span>Click to set a waypoint · Right-click or Clear to remove · Drag to pan · Scroll to zoom</span>
+          <button id="campus-map-clear" type="button">Clear Waypoint</button>
+        </footer>
+      </div>
+    </div>
+
+    <div id="controls-guide" hidden>
+      <div class="guide-card" role="dialog" aria-label="Controls">
+        <header>
+          <strong>Controls</strong>
+          <button id="controls-close" type="button" aria-label="Close controls">×</button>
+        </header>
+        <ul>
+          <li><b>WASD</b> Walk and drive, camera-relative on foot</li>
+          <li><b>Mouse</b> Look. Click the view to lock the pointer, or drag if it isn’t locked</li>
+          <li><b>Wheel</b> Zoom the camera</li>
+          <li><b>Shift</b> Sprint, with a little speed kick</li>
+          <li><b>Space</b> Jump on foot · handbrake in a vehicle</li>
+          <li><b>LMB</b> Attack or fire</li>
+          <li><b>RMB / F</b> Aim</li>
+          <li><b>E</b> Drive the nearest Tesla or Stinger bus, or get out</li>
+          <li><b>Q</b> Interact, talk, enter a building, or start a campus challenge</li>
+          <li><b>1–5 / Tab</b> Switch weapons</li>
+          <li><b>M</b> Full campus map. Click anywhere to drop a gold waypoint</li>
+          <li><b>H</b> This guide · Esc closes it</li>
+        </ul>
       </div>
     </div>
 

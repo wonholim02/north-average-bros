@@ -244,6 +244,8 @@ export class ChunkWorld {
       mesh.castShadow = false;
       mesh.receiveShadow = true;
       mesh.matrixAutoUpdate = false;
+      mesh.frustumCulled = false;
+      mesh.computeBoundingSphere();
       const parent = coreFlag === '1' ? this.core : this.outer;
       parent.add(mesh);
       const [cx, cz] = key.split('|').slice(2).map(Number);
@@ -266,7 +268,7 @@ export function compressZone(root: Object3D, colliders: ColliderBox[], scale: nu
     if (world && obj !== root) {
       const mesh = obj as Mesh;
       const baked = !!mesh.geometry && mesh.matrixAutoUpdate === false && mesh.position.lengthSq() < 1e-3;
-      if (baked && (mesh as InstancedMesh).isInstancedMesh) {
+      if ((mesh as InstancedMesh).isInstancedMesh) {
         const inst = mesh as InstancedMesh;
         for (let i = 0; i < inst.count; i++) {
           inst.getMatrixAt(i, _cm);
@@ -276,12 +278,11 @@ export function compressZone(root: Object3D, colliders: ColliderBox[], scale: nu
           inst.setMatrixAt(i, _cm.compose(_cp, _cq, _cs));
         }
         inst.instanceMatrix.needsUpdate = true;
+        inst.computeBoundingSphere();
       } else if (baked && mesh.geometry) {
         scaleAttr(mesh.geometry, 'xz', scale);
       } else {
-        obj.position.x *= scale;
-        obj.position.z *= scale;
-        if (mesh.geometry && mesh.rotation.x < -1) scaleAttr(mesh.geometry, 'xy', scale);
+        scaleLooseXZ(obj, scale);
       }
     }
     const kidsWorld = worldParents.has(obj);
@@ -313,7 +314,48 @@ function scaleAttr(geo: BufferGeometry, mode: 'xz' | 'xy', scale: number): void 
     else pos.setY(i, pos.getY(i) * scale);
   }
   pos.needsUpdate = true;
+  const nrm = geo.getAttribute('normal');
+  if (nrm) {
+    for (let i = 0; i < nrm.count; i++) {
+      const x = nrm.getX(i) / scale;
+      const y = mode === 'xz' ? nrm.getY(i) : nrm.getY(i) / scale;
+      const z = mode === 'xz' ? nrm.getZ(i) / scale : nrm.getZ(i);
+      const len = Math.hypot(x, y, z) || 1;
+      nrm.setXYZ(i, x / len, y / len, z / len);
+    }
+    nrm.needsUpdate = true;
+  }
+  geo.computeBoundingBox();
   geo.computeBoundingSphere();
+}
+
+const _lv = new Vector3();
+
+/** Scale a positioned mesh on world XZ and keep its height. Parent is untransformed. */
+function scaleLooseXZ(obj: Object3D, scale: number): void {
+  const mesh = obj as Mesh;
+  const geo = mesh.geometry as BufferGeometry | undefined;
+  if (!geo || !geo.getAttribute('position')) {
+    obj.position.x *= scale;
+    obj.position.z *= scale;
+    return;
+  }
+  const pos = geo.getAttribute('position');
+  const qInv = obj.quaternion.clone().invert();
+  const origin = obj.position;
+  const next = _lv.clone().set(origin.x * scale, origin.y, origin.z * scale);
+  for (let i = 0; i < pos.count; i++) {
+    _lv.fromBufferAttribute(pos, i).applyQuaternion(obj.quaternion).add(origin);
+    _lv.x *= scale;
+    _lv.z *= scale;
+    _lv.sub(next).applyQuaternion(qInv);
+    pos.setXYZ(i, _lv.x, _lv.y, _lv.z);
+  }
+  pos.needsUpdate = true;
+  geo.computeVertexNormals();
+  geo.computeBoundingBox();
+  geo.computeBoundingSphere();
+  obj.position.copy(next);
 }
 
 function merge(list: BufferGeometry[]): BufferGeometry | null {

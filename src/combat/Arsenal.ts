@@ -13,12 +13,12 @@ import type { Tesla } from '../vehicles/Tesla';
 
 export type WeaponId = 'fists' | 'flask' | 'wrench' | 'blaster' | 'flash';
 
-export const WEAPON_LIST: { id: WeaponId; name: string; slot: number }[] = [
-  { id: 'fists', name: 'Fists', slot: 1 },
-  { id: 'flask', name: 'Chemical Flask', slot: 2 },
-  { id: 'wrench', name: 'GT Wrench', slot: 3 },
-  { id: 'blaster', name: 'Liquid N2', slot: 4 },
-  { id: 'flash', name: 'Flash Canister', slot: 5 },
+export const WEAPON_LIST: { id: WeaponId; name: string; short: string; slot: number; icon: string }[] = [
+  { id: 'fists', name: 'Fists', short: 'Fists', slot: 1, icon: '✊' },
+  { id: 'flask', name: 'Chemical Flask', short: 'Flask', slot: 2, icon: '🧪' },
+  { id: 'wrench', name: 'GT Wrench', short: 'Wrench', slot: 3, icon: '🔧' },
+  { id: 'blaster', name: 'Liquid N2', short: 'N2', slot: 4, icon: '❄' },
+  { id: 'flash', name: 'Flash Canister', short: 'Flash', slot: 5, icon: '✸' },
 ];
 
 const GLOW: Record<WeaponId, number> = {
@@ -64,10 +64,7 @@ export class Arsenal {
     this.ring.rotation.x = -Math.PI / 2;
     this.ring.visible = false;
     this.refreshHud();
-    document.getElementById('weapon-slot')?.addEventListener('click', () => {
-      const bar = document.getElementById('weapon-bar');
-      if (bar) bar.hidden = !bar.hidden;
-    });
+    document.getElementById('weapon-slot')?.addEventListener('click', () => this.cycle());
     document.getElementById('weapon-bar')?.addEventListener('click', (event) => {
       const btn = (event.target as HTMLElement).closest('button');
       const id = btn?.dataset.weapon as WeaponId | undefined;
@@ -161,8 +158,6 @@ export class Arsenal {
   equip(id: WeaponId): void {
     if (!this.unlocked.has(id)) return;
     this.equipped = id;
-    const bar = document.getElementById('weapon-bar');
-    if (bar) bar.hidden = true;
     this.refreshHud();
   }
 
@@ -211,13 +206,14 @@ export class Arsenal {
     if (slot) slot.textContent = this.label();
     const bar = document.getElementById('weapon-bar');
     if (!bar) return;
+    bar.hidden = false;
     bar.replaceChildren();
     for (const weapon of WEAPON_LIST) {
-      if (!this.unlocked.has(weapon.id)) continue;
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.dataset.weapon = weapon.id;
-      btn.textContent = `${weapon.slot} ${weapon.name}`;
+      btn.innerHTML = `<i>${weapon.icon}</i><b>${weapon.slot}</b><span>${weapon.short}</span>`;
+      if (!this.unlocked.has(weapon.id)) btn.classList.add('locked');
       if (weapon.id === this.equipped) btn.classList.add('on');
       bar.appendChild(btn);
     }

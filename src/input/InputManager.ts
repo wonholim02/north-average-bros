@@ -10,6 +10,8 @@ export type FrameInput = {
   slot: number | null;
   sprint: boolean;
   brake: boolean;
+  jump: boolean;
+  aim: boolean;
   zoom: number;
 };
 
@@ -23,6 +25,10 @@ export class InputManager {
   private cycleEdge = false;
   private slot: number | null = null;
   private zoom = 0;
+  private jumpEdge = false;
+  private buttons = 0;
+  private dragLook = false;
+  private pressMoved = false;
   private dpadX = 0;
   private dpadY = 0;
   private lookId = -1;
@@ -46,7 +52,10 @@ export class InputManager {
       this.keys.add(e.code);
       if (e.code === 'KeyE' && !e.repeat) this.actionEdge = true;
       if (e.code === 'KeyQ' && !e.repeat) this.interactEdge = true;
-      if (e.code === 'Space') e.preventDefault();
+      if (e.code === 'Space') {
+        e.preventDefault();
+        if (!e.repeat) this.jumpEdge = true;
+      }
       if (e.code.startsWith('Digit')) {
         const n = Number(e.code.slice(5));
         if (n >= 1 && n <= 5) this.slot = n;
@@ -77,21 +86,29 @@ export class InputManager {
     canvas.addEventListener('pointercancel', endLook);
     canvas.addEventListener('mousedown', (e) => {
       if (this.blocked()) return;
+      this.buttons |= 1 << e.button;
+      const locked = document.pointerLockElement === canvas;
       if (e.button === 0) {
-        if (document.pointerLockElement !== canvas) {
-          void canvas.requestPointerLock();
-          return;
+        this.pressMoved = false;
+        if (locked) this.attackEdge = true;
+        else {
+          this.dragLook = true;
+          const lock = canvas.requestPointerLock() as void | Promise<void>;
+          void Promise.resolve(lock).catch(() => undefined);
         }
-        this.attackEdge = true;
       }
-      if (e.button === 2) this.dragging = true;
+      if (e.button === 2) this.dragLook = !locked;
     });
     window.addEventListener('mouseup', (e) => {
+      this.buttons &= ~(1 << e.button);
+      if (e.button === 0 && document.pointerLockElement !== canvas && !this.pressMoved && !this.blocked()) this.attackEdge = true;
+      if ((this.buttons & 5) === 0) this.dragLook = false;
       if (e.button === 2) this.dragging = false;
     });
     window.addEventListener('mousemove', (e) => {
       if (this.blocked()) return;
-      if (document.pointerLockElement === canvas || this.dragging) {
+      if (Math.abs(e.movementX) + Math.abs(e.movementY) > 0) this.pressMoved = true;
+      if (document.pointerLockElement === canvas || this.dragLook || this.dragging) {
         this.lookX += e.movementX;
         this.lookY += e.movementY;
       }
@@ -136,9 +153,10 @@ export class InputManager {
       this.cycleEdge = false;
       this.slot = null;
       this.zoom = 0;
+      this.jumpEdge = false;
       return {
         moveX: 0, moveY: 0, lookX: 0, lookY: 0, attackDown: false, actionDown: false,
-        interactDown: false, cycleWeapon: false, slot: null, sprint: false, brake: false, zoom: 0,
+        interactDown: false, cycleWeapon: false, slot: null, sprint: false, brake: false, jump: false, aim: false, zoom: 0,
       };
     }
     let x = (this.keys.has('KeyD') ? 1 : 0) - (this.keys.has('KeyA') ? 1 : 0);
@@ -162,6 +180,8 @@ export class InputManager {
       slot: this.slot,
       sprint: this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || Math.hypot(x, y) > 0.9,
       brake: this.keys.has('Space'),
+      jump: this.jumpEdge,
+      aim: this.keys.has('KeyF') || (document.pointerLockElement === this.canvas && (this.buttons & 2) !== 0),
       zoom: this.zoom,
     };
     this.lookX = 0;
@@ -172,6 +192,7 @@ export class InputManager {
     this.cycleEdge = false;
     this.slot = null;
     this.zoom = 0;
+    this.jumpEdge = false;
     return frame;
   }
 
@@ -179,7 +200,8 @@ export class InputManager {
     const settings = document.getElementById('settings');
     const picker = document.getElementById('picker');
     const campusMap = document.getElementById('campus-map');
-    return !settings?.hidden || !picker?.hidden || !campusMap?.hidden;
+    const guide = document.getElementById('controls-guide');
+    return !settings?.hidden || !picker?.hidden || !campusMap?.hidden || !guide?.hidden;
   }
 
   private bindButton(id: string, fn: () => void): void {

@@ -1,7 +1,13 @@
 import type { Marker, Plot, RoadLine } from '../world/types';
 import { drawCampusScene, frameCampus, type MapCar, type MapView } from './campusMapDraw';
 
-export type Prompt = { kind: 'none' } | { kind: 'drive' } | { kind: 'exit' } | { kind: 'board'; text: string };
+export type Prompt =
+  | { kind: 'none' }
+  | { kind: 'drive'; label: string }
+  | { kind: 'exit'; label: string }
+  | { kind: 'board'; text: string };
+
+export type MapWaypoint = { x: number; z: number } | null;
 
 export class HUD {
   private readonly map: HTMLCanvasElement;
@@ -26,6 +32,8 @@ export class HUD {
   private dragX = 0;
   private dragY = 0;
   mapOpen = false;
+  onWaypoint: ((point: MapWaypoint) => void) | null = null;
+  private pointerMoved = false;
 
   constructor() {
     this.map = document.getElementById('minimap') as HTMLCanvasElement;
@@ -80,6 +88,7 @@ export class HUD {
     plots: Plot[];
     markers: Marker[];
     cars: MapCar[];
+    waypoint?: MapWaypoint;
   }): void {
     this.label.textContent = state.district;
     if (state.district !== this.lastDistrict) {
@@ -95,9 +104,9 @@ export class HUD {
       this.prompt.hidden = false;
       this.prompt.textContent =
         state.prompt.kind === 'drive'
-          ? 'Press E  /  Tap ENTER to drive'
+          ? `[E] Drive ${state.prompt.label}`
           : state.prompt.kind === 'exit'
-            ? 'Press E  /  Tap EXIT to get out'
+            ? `[E] Exit ${state.prompt.label}`
             : state.prompt.text;
     }
     if (this.enterBtn) {
@@ -149,6 +158,7 @@ export class HUD {
     plots: Plot[];
     markers: Marker[];
     cars: MapCar[];
+    waypoint?: MapWaypoint;
   }): void {
     const range = state.driving ? 620 : 220;
     drawCampusScene(
@@ -169,6 +179,7 @@ export class HUD {
     plots: Plot[];
     markers: Marker[];
     cars: MapCar[];
+    waypoint?: MapWaypoint;
   }): void {
     if (!this.framed && state.roads.length) {
       this.mapView = frameCampus(state.roads, state.plots);
@@ -193,26 +204,46 @@ export class HUD {
       this.openMap();
     });
     document.getElementById('campus-map-close')?.addEventListener('click', () => this.closeMap());
+    document.getElementById('campus-map-clear')?.addEventListener('click', () => this.onWaypoint?.(null));
+    document.getElementById('controls-close')?.addEventListener('click', () => this.closeGuide());
     this.fullMap.addEventListener('pointerdown', (event) => {
       if (event.target === this.fullMap) this.closeMap();
     });
     this.fullCanvas.addEventListener('pointerdown', (event) => {
+      if (event.button === 2) {
+        event.preventDefault();
+        this.onWaypoint?.(null);
+        return;
+      }
       this.dragging = true;
+      this.pointerMoved = false;
       this.dragX = event.clientX;
       this.dragY = event.clientY;
       this.fullCanvas.setPointerCapture(event.pointerId);
+    });
+    this.fullCanvas.addEventListener('contextmenu', (event) => {
+      event.preventDefault();
+      this.onWaypoint?.(null);
     });
     this.fullCanvas.addEventListener('pointermove', (event) => {
       if (!this.dragging) return;
       const rect = this.fullCanvas.getBoundingClientRect();
       const half = Math.min(rect.width, rect.height) / 2 - 28;
       const scale = half / Math.max(40, this.mapView.range);
-      this.mapView.cx -= (event.clientX - this.dragX) / scale;
-      this.mapView.cz -= (event.clientY - this.dragY) / scale;
+      const dx = event.clientX - this.dragX;
+      const dy = event.clientY - this.dragY;
+      if (Math.hypot(dx, dy) > 5) this.pointerMoved = true;
+      if (!this.pointerMoved) return;
+      this.mapView.cx -= dx / scale;
+      this.mapView.cz -= dy / scale;
       this.dragX = event.clientX;
       this.dragY = event.clientY;
     });
-    const end = () => {
+    const end = (event: PointerEvent) => {
+      if (this.dragging && !this.pointerMoved && event.button === 0) {
+        const world = this.eventToWorld(event);
+        if (world) this.onWaypoint?.(world);
+      }
       this.dragging = false;
     };
     this.fullCanvas.addEventListener('pointerup', end);
@@ -239,8 +270,52 @@ export class HUD {
       if (event.code === 'Escape' && this.mapOpen) {
         event.preventDefault();
         this.closeMap();
+        return;
+      }
+      if (event.code === 'KeyH' && !event.repeat) {
+        const settings = document.getElementById('settings');
+        const picker = document.getElementById('picker');
+        if (settings && !settings.hidden) return;
+        if (picker && !picker.hidden) return;
+        if (this.mapOpen) return;
+        event.preventDefault();
+        this.toggleGuide();
+      }
+      if (event.code === 'Escape') {
+        const guide = document.getElementById('controls-guide');
+        if (guide && !guide.hidden) {
+          event.preventDefault();
+          this.closeGuide();
+        }
       }
     });
+  }
+
+  private toggleGuide(): void {
+    const guide = document.getElementById('controls-guide');
+    if (!guide) return;
+    if (guide.hidden) {
+      guide.hidden = false;
+      if (document.pointerLockElement) document.exitPointerLock();
+    } else this.closeGuide();
+  }
+
+  private closeGuide(): void {
+    const guide = document.getElementById('controls-guide');
+    if (guide) guide.hidden = true;
+  }
+
+  private eventToWorld(event: PointerEvent): { x: number; z: number } | null {
+    const rect = this.fullCanvas.getBoundingClientRect();
+    if (rect.width < 2 || rect.height < 2) return null;
+    const px = (event.clientX - rect.left) * (this.fullCanvas.width / rect.width);
+    const py = (event.clientY - rect.top) * (this.fullCanvas.height / rect.height);
+    const half = Math.min(this.fullCanvas.width, this.fullCanvas.height) / 2 - 28;
+    const scale = half / Math.max(40, this.mapView.range);
+    return {
+      x: this.mapView.cx + (px - this.fullCanvas.width / 2) / scale,
+      z: this.mapView.cz + (py - this.fullCanvas.height / 2) / scale,
+    };
   }
 }
 

@@ -1,4 +1,4 @@
-import { BoxGeometry, BufferAttribute, Group, Mesh, MeshStandardMaterial, PlaneGeometry, type Material } from 'three';
+import { BoxGeometry, BufferAttribute, DoubleSide, Group, Mesh, MeshStandardMaterial, PlaneGeometry, Shape, ShapeGeometry, type Material } from 'three';
 import type { MaterialLib } from '../core/Materials';
 import { textTexture } from '../core/Materials';
 import { trackCull } from './geom';
@@ -22,6 +22,26 @@ export function addGround(
   const mesh = new Mesh(g, mat);
   mesh.position.set((x0 + x1) / 2, 0, (z0 + z1) / 2);
   mesh.receiveShadow = true;
+  parent.add(mesh);
+}
+
+/** Grass pad in world XZ. The ring is not closed; the first point is not repeated. */
+export function addCampusPad(parent: Group, pts: { x: number; z: number }[], source: Material): void {
+  if (pts.length < 3) return;
+  const shape = new Shape();
+  shape.moveTo(pts[0].x, -pts[0].z);
+  for (let i = 1; i < pts.length; i++) shape.lineTo(pts[i].x, -pts[i].z);
+  const geo = new ShapeGeometry(shape);
+  geo.rotateX(-Math.PI / 2);
+  const pos = geo.getAttribute('position');
+  const uv = geo.getAttribute('uv');
+  for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) / 8, pos.getZ(i) / 8);
+  uv.needsUpdate = true;
+  const mat = (source as MeshStandardMaterial).clone();
+  mat.side = DoubleSide;
+  const mesh = new Mesh(geo, mat);
+  mesh.receiveShadow = true;
+  mesh.frustumCulled = false;
   parent.add(mesh);
 }
 

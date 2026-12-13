@@ -10,7 +10,8 @@ import {
   Vector3,
   BoxGeometry,
 } from 'three';
-import { A } from '../core/Coordinates';
+import { A, ll } from '../core/Coordinates';
+import { CAMPUS_SCALE, FEATURE_EXPANDED_WORLD } from './flags';
 import { BAY_SCALE, SFO } from './airports';
 import { BERKELEY, FERRY, FREMONT, STANFORD } from './california';
 import type { ZoneId } from './types';
@@ -23,6 +24,7 @@ export type NpcRole = {
   z: number;
   lines: string[];
   patrol: { x: number; z: number }[];
+  bulk?: number;
 };
 
 type Agent = NpcRole & {
@@ -71,7 +73,7 @@ export class Npcs {
         timer: 0,
         vx: 0,
         vz: 0,
-        color: SHIRTS[this.agents.length % SHIRTS.length],
+        color: spec.id === 'buzz' ? 0xf0d24a : SHIRTS[this.agents.length % SHIRTS.length],
       });
     }
     this.body.instanceColor;
@@ -213,11 +215,12 @@ export class Npcs {
 
   private write(i: number, npc: Agent, scale: number): void {
     const swing = scale > 0 && npc.mode !== 'talk' ? Math.sin(npc.phase) * 0.45 : 0;
-    this.put(this.legs, i, npc.x, 0.44, npc.z, npc.yaw, scale, 0);
-    this.put(this.body, i, npc.x, 1.0, npc.z, npc.yaw, scale, 0);
-    this.put(this.head, i, npc.x, 1.46, npc.z, npc.yaw, scale, 0);
-    this.put(this.hair, i, npc.x, 1.58, npc.z, npc.yaw, scale, 0);
-    this.put(this.arm, i, npc.x + Math.cos(npc.yaw) * 0.22, 1.12, npc.z - Math.sin(npc.yaw) * 0.22, npc.yaw, scale, swing);
+    const bulk = scale * (npc.bulk ?? 1);
+    this.put(this.legs, i, npc.x, 0.44 * (npc.bulk ?? 1), npc.z, npc.yaw, bulk, 0);
+    this.put(this.body, i, npc.x, 1.0 * (npc.bulk ?? 1), npc.z, npc.yaw, bulk, 0);
+    this.put(this.head, i, npc.x, 1.46 * (npc.bulk ?? 1), npc.z, npc.yaw, bulk, 0);
+    this.put(this.hair, i, npc.x, 1.58 * (npc.bulk ?? 1), npc.z, npc.yaw, bulk, 0);
+    this.put(this.arm, i, npc.x + Math.cos(npc.yaw) * 0.22, 1.12 * (npc.bulk ?? 1), npc.z - Math.sin(npc.yaw) * 0.22, npc.yaw, bulk, swing);
   }
 
   private put(mesh: InstancedMesh, i: number, x: number, y: number, z: number, yaw: number, scale: number, swing: number): void {
@@ -240,7 +243,11 @@ function loop(x: number, z: number, len = 14): { x: number; z: number }[] {
 const bay = (x: number, z: number) => ({ x: x * BAY_SCALE, z: z * BAY_SCALE });
 const spot = (p: { x: number; z: number }, dx = 0, dz = 0) => ({ x: p.x * BAY_SCALE + dx, z: p.z * BAY_SCALE + dz });
 
-const ROSTER: NpcRole[] = [
+const green = ll(33.77402, -84.3967);
+const eco = ll(33.77815, -84.40155);
+const west = ll(33.77935, -84.40455);
+
+const RAW: NpcRole[] = [
   { id: 'guide', role: 'GT Tour Guide', zone: 'atlanta', x: A.techTower.x + 3.2, z: A.techTower.z + 54, lines: ['Tech Tower faces North Avenue. The TECH letters sit on the spire, not a clock.', 'You start with fists. The flask is on the lawn, the wrench is by Clough.'], patrol: [] },
   { id: 'student', role: 'GT Student', zone: 'atlanta', x: A.techTower.x - 8, z: A.techTower.z + 34, lines: ['Midterm week. If you see a yellow pickup, that is not a snack.', 'Q talks, E is only for Teslas. Don\'t mix them up on North Ave.'], patrol: loop(A.techTower.x - 6, A.techTower.z + 38, 10) },
   { id: 'green', role: 'Tech Green Regular', zone: 'atlanta', x: (A.clough.x + A.library.x) / 2, z: (A.clough.z + A.library.z) / 2, lines: ['Kessler Campanile is the needle on Tech Green. Clough is the glass wedge.', 'The library reading room is open. Press Q at the door.'], patrol: loop((A.clough.x + A.library.x) / 2 + 6, (A.clough.z + A.library.z) / 2, 12) },
@@ -256,4 +263,25 @@ const ROSTER: NpcRole[] = [
   { id: 'walker1', role: 'North Ave Walker', zone: 'atlanta', x: A.techTower.x + 18, z: A.techTower.z + 40, lines: ['Stinger stop is on the avenue. Crosswalks are the white bars, not a suggestion.', 'Grant Field is east. You can hear the lights from the Hill.'], patrol: loop(A.techTower.x + 16, A.techTower.z + 42, 16) },
   { id: 'walker2', role: 'CULC Student', zone: 'atlanta', x: A.clough.x + 4, z: A.clough.z + 30, lines: ['Clough atrium is the cantilever. Q at the glass door.', 'Wifi is better upstairs. The plaza steps are the sunny seats.'], patrol: loop(A.clough.x, A.clough.z + 28, 8) },
   { id: 'pavona', role: 'Pavona Neighbor', zone: 'sanjose', ...bay(600, 900), lines: ['180 East Jackson. The lobby desk is just inside.', 'Japantown is west. SJC is a straight shot south if you need a flight.'], patrol: loop(600 * BAY_SCALE, 910 * BAY_SCALE, 8) },
+  { id: 'buzz', role: 'Buzz', zone: 'atlanta', x: green.x, z: green.z, bulk: 1.45, lines: ['Go Jackets! The gold TECH letters are on the spire — there is no clock.', 'Tech Green is the lawn. The Campanile is the needle. Follow the brick.'], patrol: loop(green.x, green.z, 16) },
+  { id: 'eco', role: 'Eco-Commons Walker', zone: 'atlanta', x: eco.x + 6, z: eco.z - 4, lines: ['The boardwalk loops the meadow. Bikes yield to people on the multiuse path.', 'Kendeda is the timber canopy just east of here.'], patrol: loop(eco.x, eco.z, 14) },
+  { id: 'west', role: 'West Village Student', zone: 'atlanta', x: west.x, z: west.z + 8, lines: ['Dining hall is the brick block. Eighth Street is the courtyard behind you.', 'The Stinger stops at the curb. E when the gold bus is close.'], patrol: loop(west.x, west.z + 6, 10) },
+  { id: 'crcstu', role: 'CRC Regular', zone: 'atlanta', x: A.crc.x + 6, z: A.crc.z + 12, lines: ['Courts are up top at Peters. The CRC doors face Ferst.', 'Sprint is Shift. The hill back to Tech Tower is shorter than it looks.'], patrol: loop(A.crc.x + 4, A.crc.z + 10, 12) },
+  { id: 'klausstu', role: 'CoC Student', zone: 'atlanta', x: A.klaus.x + 4, z: A.klaus.z + 20, lines: ['Klaus is the College of Computing. The glass bars are the study lanes.', 'Howey is the brick physics building just west.'], patrol: loop(A.klaus.x, A.klaus.z + 16, 10) },
+  { id: 'dodd', role: 'Game Day Fan', zone: 'atlanta', x: A.bobbyDodd.x - 20, z: A.bobbyDodd.z + 30, lines: ['Bobby Dodd faces north-south. Navy end zones, gold TECH at midfield.', 'North Avenue is the south edge. Do not wander across Marietta.'], patrol: loop(A.bobbyDodd.x - 16, A.bobbyDodd.z + 24, 8) },
 ];
+
+const HIDDEN_WHEN_COMPACT = new Set(['paloma', 'hmart', 'life']);
+
+function campusize(role: NpcRole): NpcRole {
+  if (FEATURE_EXPANDED_WORLD || role.zone !== 'atlanta') return role;
+  const s = CAMPUS_SCALE;
+  return {
+    ...role,
+    x: role.x * s,
+    z: role.z * s,
+    patrol: role.patrol.map((p) => ({ x: p.x * s, z: p.z * s })),
+  };
+}
+
+const ROSTER: NpcRole[] = RAW.filter((role) => FEATURE_EXPANDED_WORLD || !HIDDEN_WHEN_COMPACT.has(role.id)).map(campusize);

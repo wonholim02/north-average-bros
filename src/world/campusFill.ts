@@ -297,6 +297,11 @@ function westCampus(b: Builder, markers: Marker[], avoid: Avoid[]): void {
   const paper = block(b, 33.7804, -84.4045, 28, 16, 8, 'brick');
   note(avoid, paper, 18);
   mark(markers, paper, 'Paper Museum');
+  const westVillage = block(b, 33.77935, -84.40455, 36, 22, 10, 'brick');
+  b.box(true, 'glass', 24, 3.2, 0.12, westVillage.x, 3.2, westVillage.z + 11.2);
+  note(avoid, westVillage, 24);
+  mark(markers, westVillage, 'West Village');
+  placeSign(b.core, 'WEST VILLAGE', westVillage.x, 6.4, westVillage.z + 12, 0, 9, 1.05, GOLD, NAVY);
 
   const curran = deck(b, 33.77655, -84.4057, 46, 32, 5);
   note(avoid, curran, 26);
@@ -342,8 +347,8 @@ function westCampus(b: Builder, markers: Marker[], avoid: Avoid[]): void {
 }
 
 function northCentral(b: Builder, markers: Marker[], avoid: Avoid[], rand: () => number): void {
-  const gtriA = block(b, 33.78155, -84.4015, 48, 22, 16, 'concrete');
-  const gtriB = block(b, 33.78142, -84.3995, 36, 20, 14, 'brick');
+  const gtriA = block(b, 33.78072, -84.4015, 48, 22, 16, 'concrete');
+  const gtriB = block(b, 33.78058, -84.3995, 36, 20, 14, 'brick');
   note(avoid, gtriA, 28);
   note(avoid, gtriB, 22);
   mark(markers, gtriA, 'GTRI');
@@ -359,6 +364,10 @@ function northCentral(b: Builder, markers: Marker[], avoid: Avoid[], rand: () =>
   b.cyl(true, 'grass', 28, 28, 0.06, eco.x, 0.03, eco.z, {}, 22);
   b.cyl(true, 'stone', 4.2, 4.2, 0.5, eco.x, 0.35, eco.z, {}, 12);
   b.cyl(true, 'water', 2.4, 2.4, 0.2, eco.x, 0.55, eco.z, {}, 12);
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    b.box(true, 'trim', 2.4, 0.08, 0.9, eco.x + Math.cos(a) * 3.2, 0.2, eco.z + Math.sin(a) * 3.2, { ry: a });
+  }
   for (let i = 0; i < 14; i++) {
     const a = (i / 14) * Math.PI * 2 + 0.2;
     tree(b, 'oak', eco.x + Math.cos(a) * 34, eco.z + Math.sin(a) * 34, 1.05 + (i % 3) * 0.12, a, true);

@@ -19,7 +19,7 @@ export type Plot = {
   w: number;
   d: number;
   yaw?: number;
-  kind: 'building' | 'field';
+  kind: 'building' | 'field' | 'lot';
   label?: string;
   round?: boolean;
 };
@@ -31,7 +31,7 @@ export type TeslaSpawn = {
   z: number;
   y?: number;
   yaw: number;
-  style: 'sedan' | 'cyber';
+  style: 'sedan' | 'cyber' | 'bus';
   color: number;
 };
 

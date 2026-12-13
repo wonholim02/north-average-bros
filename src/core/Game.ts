@@ -26,6 +26,8 @@ import { Chemicals } from '../combat/Chemical';
 import { Arsenal, type WeaponId } from '../combat/Arsenal';
 import { InputManager } from '../input/InputManager';
 import { HUD, type Prompt } from '../ui/HUD';
+import { CampusActivities } from '../gameplay/campusActivities';
+import { scaleCampusInterior } from '../world/compact';
 import { buildAtlanta } from '../world/atlanta';
 import { buildCalifornia } from '../world/california';
 import { FEATURE_EXPANDED_WORLD } from '../world/flags';
@@ -79,6 +81,7 @@ export class Game {
   private insideId: string | null = null;
   private interiors: { room: InteriorRoom; cols: { setEnabled(on: boolean): void }[] }[] = [];
   private npcs = new Npcs();
+  private activities: CampusActivities | null = null;
   private toastTimer = 0;
   private readonly sun: DirectionalLight;
   private readonly fog: Fog;
@@ -120,6 +123,10 @@ export class Game {
     this.scene.add(hemi);
     this.input = new InputManager(canvas);
     this.hud = new HUD();
+    this.hud.onWaypoint = (point) => {
+      const note = this.activities?.setWaypoint(point);
+      if (note) this.say(note);
+    };
     this.tiles = new PhotorealisticTilesLayer(this.scene);
     this.resize();
     window.addEventListener('resize', () => this.resize());
@@ -155,6 +162,7 @@ export class Game {
     const outerRooms = new Set(['paloma', 'hmart', 'life4cut', 'atl', 'pavona', 'sjc', 'sfo', 'fremont', 'ferry', 'stanford-quad', 'berkeley']);
     for (const room of buildInteriors()) {
       if (!FEATURE_EXPANDED_WORLD && outerRooms.has(room.id)) continue;
+      if (!FEATURE_EXPANDED_WORLD) scaleCampusInterior(room);
       const zone = this.zones.find((item) => item.build.id === room.zone);
       zone?.build.root.add(room.root);
       const cols = this.physics.addStatic(room.colliders);
@@ -162,6 +170,8 @@ export class Game {
       if (room.pickup) this.arsenal.addPickup(room.root, room.pickup.weapon as WeaponId, room.pickup.x, room.pickup.z);
       this.interiors.push({ room, cols });
     }
+    this.activities = new CampusActivities();
+    this.scene.add(this.activities.root);
     this.player = new Player(this.physics, mats, this.wonho, atlanta.start.x, atlanta.start.z);
     this.player.yaw = atlanta.start.yaw;
     this.scene.add(this.player.object);
@@ -193,7 +203,7 @@ export class Game {
   private bootZone(build: ZoneBuild): ZoneRuntime {
     const colliders = this.physics.addStatic(build.colliders);
     const cars = build.teslas.map((spawn) => {
-      const custom = spawn.style === 'cyber' ? this.cyber?.root : this.sedan?.root;
+      const custom = spawn.style === 'cyber' ? this.cyber?.root : spawn.style === 'sedan' ? this.sedan?.root : null;
       const car = new Tesla(this.physics, build.id, spawn, custom ? custom.clone(true) : null);
       build.root.add(car.root);
       return car;
@@ -285,12 +295,13 @@ export class Game {
       }
     }
     let near: Tesla | null = null;
-    let nearD = 4.6;
+    let nearD = Infinity;
     if (!this.driven && !pad) {
       for (const car of zone.cars) {
         const c = car.position();
         const d = Math.hypot(c.x - pos.x, c.z - pos.z);
-        if (d < nearD) {
+        const reach = car.style === 'bus' ? 7.4 : 4.8;
+        if (d < reach && d < nearD) {
           near = car;
           nearD = d;
         }
@@ -317,6 +328,9 @@ export class Game {
         this.insideId = door.room.id;
         this.player.teleport(door.room.inside.x, door.room.inside.z, door.room.inside.yaw);
         this.camYaw = door.room.inside.yaw;
+      } else if (this.activities && Math.hypot(hereNow.x - this.activities.kiosk.x, hereNow.z - this.activities.kiosk.z) < 3.6) {
+        const started = this.activities.interact(hereNow.x, hereNow.z);
+        if (started) this.say(started);
       } else if (!this.arsenal.collectNear(hereNow.x, hereNow.z)) {
         const spot = zone.build.spots.find((item) => Math.hypot(item.x - hereNow.x, item.z - hereNow.z) < 12);
         if (spot) {
@@ -334,7 +348,7 @@ export class Game {
       this.driven.preStep(dt, input.moveY, -input.moveX, input.brake || input.moveY < 0 && this.driven.speed > 2);
       for (const car of zone.cars) if (car !== this.driven) car.coast();
     } else {
-      this.player.preStep(dt, wish.x, wish.z, input.sprint);
+      this.player.preStep(dt, wish.x, wish.z, input.sprint, input.jump);
       for (const car of zone.cars) car.coast();
     }
     const anim = this.player.mesh.update(dt, !this.driven && Math.hypot(wish.x, wish.z) > 0.1, input.sprint);
@@ -370,9 +384,18 @@ export class Game {
     this.npcs.update(dt, hereNow.x, hereNow.z, this.zoneId, cullRadius(this.quality));
     zone.build.tick(dt);
 
-    const camLim = this.driven ? { min: 7.8, max: 11 } : { min: 4.5, max: 6 };
-    if (input.zoom) this.dist = clamp(this.dist + input.zoom * 0.28, camLim.min, camLim.max);
+    const camLim = this.driven ? { min: 7.2, max: 16 } : { min: 3.4, max: 10 };
+    if (input.zoom) this.dist = clamp(this.dist + input.zoom * 0.45, camLim.min, camLim.max);
     this.dist = clamp(this.dist, camLim.min, camLim.max);
+    const sprinting = !this.driven && this.player.speed > 11;
+    const aiming = input.aim && !this.driven;
+    const targetFov = aiming ? 48 : sprinting ? 70 : this.driven ? 66 : 62;
+    if (Math.abs(this.camera.fov - targetFov) > 0.05) {
+      this.camera.fov += (targetFov - this.camera.fov) * (1 - Math.exp(-8 * dt));
+      this.camera.updateProjectionMatrix();
+    }
+    const reticle = document.getElementById('reticle');
+    if (reticle) reticle.hidden = !aiming;
     if (input.lookX || input.lookY) {
       this.camYaw -= input.lookX * 0.0023;
       this.pitch = clamp(this.pitch + input.lookY * 0.0018, 0.12, 1.2);
@@ -382,7 +405,31 @@ export class Game {
     this.audio.setEngine(this.driven ? this.driven.speed : 0, !!this.driven);
     this.render(dt);
     const here = this.driven ? this.driven.position() : this.player.position();
+    if (this.activities) {
+      for (const toast of this.activities.update(dt, here.x, here.z)) this.say(toast);
+      const buzz = document.getElementById('buzz-points');
+      if (buzz) buzz.textContent = String(this.activities.buzz);
+      const mission = document.getElementById('mission-hud');
+      const missionText = this.activities.missionLabel();
+      if (mission) {
+        mission.hidden = !missionText;
+        if (missionText) mission.textContent = missionText;
+      }
+      const wpHud = document.getElementById('waypoint-hud');
+      const wp = this.activities.waypoint;
+      if (wpHud) {
+        wpHud.hidden = !wp;
+        if (wp) {
+          const dist = Math.hypot(wp.x - here.x, wp.z - here.z);
+          const num = wpHud.querySelector('b');
+          if (num) num.textContent = `${Math.round(dist)} m`;
+        }
+      }
+    }
     const pickup = !this.driven && !this.insideId ? this.arsenal.nearby(here.x, here.z) : null;
+    const vehicleName = this.driven?.style === 'bus' ? 'Stinger Bus' : 'Tesla';
+    const nearName = near?.style === 'bus' ? 'Stinger Bus' : 'Tesla';
+    const kioskLine = !this.driven && !this.insideId && this.activities ? this.activities.prompt(here.x, here.z) : null;
     const prompt: Prompt = this.noteT > 0
       ? { kind: 'board', text: this.note }
       : this.insideId
@@ -396,9 +443,11 @@ export class Game {
             : pickup
               ? { kind: 'board', text: `Press Q / Tap Q to pick up ${this.arsenal.label(pickup)}` }
               : this.driven
-                ? { kind: 'exit' }
-                : near
-                  ? { kind: 'drive' }
+              ? { kind: 'exit', label: vehicleName }
+              : near
+                ? { kind: 'drive', label: nearName }
+                : kioskLine
+                  ? { kind: 'board', text: kioskLine }
                   : { kind: 'none' };
     this.hud.update({
       x: here.x,
@@ -416,6 +465,7 @@ export class Game {
         const p = c.position();
         return { x: p.x, z: p.z, yaw: c.yaw };
       }),
+      waypoint: this.activities?.waypoint ?? null,
     });
     this.publish();
   }
@@ -554,8 +604,8 @@ export class Game {
   private placeCamera(blend: number): void {
     const foot = !this.driven;
     if (foot) this.player.object.visible = true;
-    const min = foot ? 4.5 : 7.8;
-    this.dist = clamp(this.dist, min, foot ? 6 : 11);
+    const min = foot ? 3.4 : 7.2;
+    this.dist = clamp(this.dist, min, foot ? 10 : 16);
     const anchor = foot ? this.player.object.position : this.driven!.root.position;
     const yaw = this.camYaw;
     const backX = Math.sin(yaw);
@@ -747,6 +797,14 @@ export class Game {
       },
       flightT: this.flight?.t ?? null,
       error: this.lastError,
+      waypoint: () => this.activities?.waypoint ?? null,
+      buzz: () => this.activities?.buzz ?? 0,
+      discovered: () => (this.activities ? [...this.activities.found] : []),
+      cars: () => this.active.cars.map((car) => ({ ...car.position(), style: car.style, yaw: car.yaw })),
+      driving: () => !!this.driven,
+      plots: () => this.active.build.plots.map((plot) => ({ ...plot })),
+      guideOpen: () => document.getElementById('controls-guide')?.hidden === false,
+      mapOpen: () => this.hud.mapOpen,
     };
     (window as unknown as { __NAB: typeof api }).__NAB = api;
   }

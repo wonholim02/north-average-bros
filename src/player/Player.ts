@@ -58,7 +58,7 @@ export class Player {
     this.mesh.root.visible = on;
   }
 
-  preStep(dt: number, wishX: number, wishZ: number, sprint: boolean): void {
+  preStep(dt: number, wishX: number, wishZ: number, sprint: boolean, jump = false): void {
     const mag = Math.hypot(wishX, wishZ);
     const target = mag > 0.08 ? (sprint || mag > 0.92 ? 14 : 9.2) : 0;
     this.speed += (target - this.speed) * (1 - Math.exp(-16 * dt));
@@ -66,12 +66,14 @@ export class Player {
       const face = Math.atan2(-wishX, -wishZ);
       this.yaw = dampAngle(this.yaw, face, 12, dt);
     }
-    const grounded = this.ctrl.computedGrounded();
-    this.vy = grounded ? 0 : Math.max(-16, this.vy - 22 * dt);
+    const grounded = this.ctrl.computedGrounded() || this.body.translation().y <= 0.92;
+    if (jump && grounded && this.vy <= 0.2) this.vy = 6.6;
+    else if (grounded && this.vy <= 0) this.vy = 0;
+    else this.vy = Math.max(-18, this.vy - 26 * dt);
     const len = mag > 0.001 ? mag : 1;
     const dx = (wishX / len) * this.speed * dt;
     const dz = (wishZ / len) * this.speed * dt;
-    const probe = grounded ? -0.4 : this.vy;
+    const probe = this.vy !== 0 ? this.vy : -2.2;
     this.ctrl.computeColliderMovement(this.collider, { x: dx, y: probe * dt, z: dz });
     const m = this.ctrl.computedMovement();
     const p = this.body.translation();
