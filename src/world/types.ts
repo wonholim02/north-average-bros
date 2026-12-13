@@ -1,0 +1,44 @@
+import type { Group } from 'three';
+import type { ColliderBox } from './geom';
+
+export type ZoneId = 'atlanta' | 'sanjose';
+export type AirportId = 'atl' | 'sjc' | 'sfo';
+
+export type BoardingPad = {
+  airport: AirportId;
+  x: number;
+  z: number;
+  radius: number;
+};
+
+export type RoadLine = { pts: { x: number; z: number }[]; kind: 'street' | 'highway' };
+export type Marker = { x: number; z: number; label: string; color: string };
+export type WaterRect = { x: number; z: number; w: number; d: number };
+
+export type TeslaSpawn = {
+  x: number;
+  z: number;
+  y?: number;
+  yaw: number;
+  style: 'sedan' | 'cyber';
+  color: number;
+};
+
+export type ZoneBuild = {
+  id: ZoneId;
+  root: Group;
+  core: Group;
+  colliders: ColliderBox[];
+  roads: RoadLine[];
+  markers: Marker[];
+  water: WaterRect[];
+  districtAt: (x: number, z: number) => string;
+  start: { x: number; z: number; yaw: number };
+  gates: BoardingPad[];
+  teslas: TeslaSpawn[];
+  pickups: { weapon: string; x: number; z: number }[];
+  spots: { x: number; z: number; name: string; line: string }[];
+  tick: (dt: number) => void;
+  fog: number;
+  sun: number;
+};

@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#003057" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="North Ave Bros" />
+    <meta name="description" content="North Ave Bros — Georgia Tech Open World" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+    <title>North Ave Bros — Georgia Tech Open World</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #00152e;
+        overflow: hidden;
+        touch-action: none;
+      }
+      #hud,
+      #touch,
+      #settings {
+        display: none;
+      }
+      #loading {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: flex-end;
+        justify-content: center;
+        background: linear-gradient(180deg, #001833 0%, #003057 52%, #001018 100%);
+        color: #f4f0e6;
+        font-family: Impact, "Arial Narrow", "Segoe UI", sans-serif;
+        z-index: 40;
+      }
+      #loading .card {
+        width: min(560px, calc(100% - 40px));
+        margin-bottom: 11vh;
+      }
+      #loading .skyline {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        width: 100%;
+        height: 34vh;
+        opacity: 0.55;
+      }
+      #flight,
+      #picker {
+        display: none;
+      }
+      #loading .kicker {
+        letter-spacing: 0.42em;
+        font-size: 12px;
+        color: #b3a369;
+        margin-bottom: 8px;
+      }
+      #loading h1 {
+        margin: 0;
+        font-size: clamp(42px, 8vw, 76px);
+        font-weight: 400;
+        letter-spacing: 0.08em;
+        line-height: 0.9;
+      }
+      #loading h1 span {
+        color: #f0d78c;
+      }
+      #loading .bar {
+        margin-top: 22px;
+        height: 8px;
+        background: rgba(255, 255, 255, 0.12);
+        border-radius: 99px;
+        overflow: hidden;
+      }
+      #load-bar {
+        width: 0%;
+        height: 100%;
+        background: linear-gradient(90deg, #b3a369, #f0d78c);
+        border-radius: inherit;
+      }
+      #load-label {
+        margin-top: 10px;
+        font-family: "Segoe UI", sans-serif;
+        letter-spacing: 0.08em;
+        font-size: 12px;
+        opacity: 0.8;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="view"></canvas>
+    <div id="loading">
+      <svg class="skyline" viewBox="0 0 1200 280" aria-hidden="true">
+        <g fill="#001018">
+          <rect x="40" y="150" width="70" height="130" />
+          <rect x="130" y="90" width="46" height="190" />
+          <polygon points="130,90 153,48 176,90" />
+          <rect x="200" y="120" width="120" height="160" />
+          <rect x="340" y="70" width="40" height="210" />
+          <polygon points="330,78 360,18 390,78" />
+          <rect x="410" y="140" width="90" height="140" />
+          <rect x="520" y="40" width="36" height="240" />
+          <rect x="580" y="100" width="110" height="180" />
+          <rect x="710" y="60" width="28" height="220" />
+          <rect x="760" y="130" width="150" height="150" />
+          <rect x="930" y="80" width="50" height="200" />
+          <rect x="1000" y="150" width="140" height="130" />
+        </g>
+      </svg>
+      <div class="card">
+        <div class="kicker">GEORGIA TECH OPEN WORLD</div>
+        <h1>NORTH AVE<br /><span>BROS</span></h1>
+        <div class="bar"><div id="load-bar"></div></div>
+        <div id="load-label">Rolling out the campus…</div>
+      </div>
+    </div>
+
+    <div id="hud">
+      <canvas id="compass" width="440" height="64"></canvas>
+      <div class="minimap-wrap">
+        <canvas id="minimap" width="360" height="360"></canvas>
+        <div id="minimap-label">GEORGIA TECH</div>
+      </div>
+      <button id="btn-settings" type="button" aria-label="Settings">SETTINGS</button>
+      <div id="weapons">
+        <button id="weapon-slot" type="button"><span id="weapon-name">Fists</span></button>
+        <div id="weapon-bar" hidden></div>
+      </div>
+      <div id="hint">WASD move · Mouse look · Click attack · E vehicle · Q interact · Tab weapons</div>
+      <div id="prompt" hidden></div>
+      <div id="toast" hidden></div>
+      <div id="speed" hidden>
+        <b id="speed-num">0</b>
+        <span>KM/H</span>
+      </div>
+      <div id="banner"><small>ENTERING</small><strong id="banner-name">GEORGIA TECH</strong></div>
+    </div>
+
+    <div id="touch" aria-hidden="true">
+      <div id="dpad">
+        <button type="button" data-dir="y" data-v="1" aria-label="Forward">▲</button>
+        <button type="button" data-dir="x" data-v="-1" aria-label="Left">◀</button>
+        <button type="button" data-dir="x" data-v="1" aria-label="Right">▶</button>
+        <button type="button" data-dir="y" data-v="-1" aria-label="Back">▼</button>
+      </div>
+      <div class="actions">
+        <button id="btn-attack" type="button">FIRE</button>
+        <button id="btn-enter" type="button">E</button>
+        <button id="btn-interact" type="button">Q</button>
+      </div>
+    </div>
+    <div id="fx-flash"></div>
+
+    <div id="picker" hidden>
+      <div class="picker-card">
+        <p>DEPARTING</p>
+        <h2 id="picker-from">ATL</h2>
+        <div id="picker-options"></div>
+        <button id="picker-cancel" type="button">CANCEL</button>
+        <small>Press 1 or 2 · Esc closes</small>
+      </div>
+    </div>
+
+    <div id="flight" hidden>
+      <div class="flight-card">
+        <div class="flight-route">
+          <b id="flight-from">ATL</b>
+          <span>→</span>
+          <b id="flight-to">SJC</b>
+        </div>
+        <strong id="flight-city">SAN JOSE, CALIFORNIA</strong>
+        <div class="flight-bar"><i></i></div>
+      </div>
+    </div>
+
+    <div id="settings" hidden>
+      <form id="settings-card">
+        <header>
+          <strong>NORTH AVE BROS</strong>
+          <button id="settings-close" type="button" aria-label="Close">×</button>
+        </header>
+        <p>
+          Offline campus is always on. Photorealistic 3D Tiles stream the real Georgia Tech mesh
+          when a Google Map Tiles API key is set. Outer districts stay stylized.
+        </p>
+        <label class="field">Graphics
+          <select id="gfx-quality">
+            <option value="low">Low</option>
+            <option value="medium">Medium</option>
+            <option value="high">High</option>
+          </select>
+        </label>
+        <label class="check"><input id="tiles-toggle" type="checkbox" /> Photorealistic 3D Tiles</label>
+        <label class="field">
+          Google Maps API key
+          <input id="tiles-key" type="password" autocomplete="off" placeholder="Optional — stored on this device" />
+        </label>
+        <p id="tiles-status" class="status">Offline stylized Atlanta.</p>
+        <div class="row">
+          <button id="settings-save" type="submit">Save</button>
+        </div>
+      </form>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
