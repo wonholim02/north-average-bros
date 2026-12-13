@@ -1,6 +1,18 @@
 import { FEATURE_EXPANDED_WORLD } from '../world/flags';
 import type { Marker, Plot, RoadLine } from '../world/types';
 
+const SUBTLE = new Set([
+  'North Ave Apts',
+  'East Campus Dorms',
+  'Greek Row',
+  'Marcus Nanotech',
+  'Architecture',
+  'Mason',
+  'Wardlaw',
+  "O'Keefe",
+  'Whitehead',
+]);
+
 const OFF_CAMPUS = new Set([
   'H Mart Duluth',
   'Peachtree Spire',
@@ -116,11 +128,35 @@ export function drawCampusScene(
       if (!marker.priority) continue;
       labelOf(marker.x, marker.z, marker.label, opt.circular ? 10 : 12, true);
     }
+    for (const marker of markers) {
+      if (!SUBTLE.has(marker.label)) continue;
+      const p = project(marker.x, marker.z);
+      ctx.font = `600 ${opt.circular ? 8 : 10}px "Segoe UI", sans-serif`;
+      const w = ctx.measureText(marker.label).width;
+      const spots: [number, number][] = [[0, 0], [0, -16], [0, 16], [22, -8], [-22, -8]];
+      let placed = false;
+      let sx = p.x;
+      let sy = p.y;
+      for (const [dx, dy] of spots) {
+        if (overlaps(p.x + dx, p.y + dy, w, 10)) continue;
+        sx = p.x + dx;
+        sy = p.y + dy;
+        placed = true;
+        break;
+      }
+      if (!placed || sx < 8 || sy < 16 || sx > width - 8 || sy > height - 8) continue;
+      drawn.push({ x: sx, y: sy, w });
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(8, 24, 18, 0.88)';
+      ctx.strokeText(marker.label, sx, sy - 4);
+      ctx.fillStyle = '#e4d3a8';
+      ctx.fillText(marker.label, sx, sy - 4);
+    }
     for (const plot of state.plots) {
       if (plot.label) labelOf(plot.x, plot.z, plot.label, opt.circular ? 9 : 11, false);
     }
     for (const marker of markers) {
-      if (marker.priority) continue;
+      if (marker.priority || SUBTLE.has(marker.label)) continue;
       labelOf(marker.x, marker.z, marker.label, opt.circular ? 9 : 11, false);
     }
   }

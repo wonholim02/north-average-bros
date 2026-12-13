@@ -102,7 +102,6 @@ export function buildAtlanta(mats: MaterialLib, props: PropKit): ZoneBuild {
   klaus(b);
   crc(b);
   stadium(b, mats);
-  apts(b);
   if (FEATURE_EXPANDED_WORLD) {
     techSquare(b);
     spire(b);
@@ -283,8 +282,8 @@ function campusRing(): { x: number; z: number }[] {
   const ring: [number, number][] = [
     [33.7823, -84.4084],
     [33.7823, -84.3882],
-    [33.7692, -84.3882],
-    [33.7692, -84.3985],
+    [33.7683, -84.3882],
+    [33.7683, -84.3985],
     [33.7698, -84.4048],
     [33.7728, -84.4084],
     [33.7762, -84.4086],
@@ -746,17 +745,6 @@ function stadium(b: Builder, mats: MaterialLib): void {
     b.box(true, 'trim', 18 * sx, 3, 6 * sz, s.x + 18 * sx, 5.5, s.z + side * 58 * sz);
   }
   void mats;
-}
-
-function apts(b: Builder): void {
-  const spots = [A.naWest, A.naNorth, A.naEast, A.naSouth];
-  const heights = [22, 28, 24, 20];
-  spots.forEach((p, i) => {
-    const h = heights[i];
-    b.box(true, 'brick', 26, h, 18, p.x, h / 2, p.z, {}, true);
-    b.box(true, 'concrete', 26.4, 2, 18.4, p.x, h + 0.6, p.z);
-    for (let f = 1; f <= 4; f++) b.box(true, 'trim', 8, 0.18, 3, p.x + 8, f * 3.2, p.z + 9.2);
-  });
 }
 
 function palomaWest(b: Builder): void {
