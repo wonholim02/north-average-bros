@@ -11,6 +11,12 @@ const SUBTLE = new Set([
   'Wardlaw',
   "O'Keefe",
   'Whitehead',
+  'Alumni House',
+  'Burge Deck',
+  'Habersham',
+  'Rich Computer Ctr',
+  'Fourth St Apts',
+  'Armstrong',
 ]);
 
 const OFF_CAMPUS = new Set([
@@ -285,10 +291,6 @@ function paintPlot(
   fill: string,
   stroke: string,
 ): void {
-  const p = project(plot.x, plot.z);
-  ctx.save();
-  ctx.translate(p.x, p.y);
-  ctx.rotate(-(plot.yaw ?? 0));
   ctx.fillStyle = fill;
   ctx.strokeStyle = stroke;
   ctx.lineWidth = 1;
@@ -296,6 +298,22 @@ function paintPlot(
     ctx.fillStyle = '#4a525a';
     ctx.strokeStyle = '#d5d8de';
   }
+  if (plot.poly && plot.poly.length >= 3) {
+    ctx.beginPath();
+    plot.poly.forEach((v, i) => {
+      const q = project(v.x, v.z);
+      if (i === 0) ctx.moveTo(q.x, q.y);
+      else ctx.lineTo(q.x, q.y);
+    });
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    return;
+  }
+  const p = project(plot.x, plot.z);
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.rotate(-(plot.yaw ?? 0));
   if (plot.round) {
     ctx.beginPath();
     ctx.ellipse(0, 0, (plot.w / 2) * scale, (plot.d / 2) * scale, 0, 0, Math.PI * 2);
@@ -324,7 +342,10 @@ export function frameCampus(roads: RoadLine[], plots: Plot[]): MapView {
     if (road.kind === 'highway') continue;
     for (const p of road.pts) take(p.x, p.z);
   }
-  for (const plot of plots) take(plot.x, plot.z);
+  for (const plot of plots) {
+    take(plot.x, plot.z);
+    if (plot.poly) for (const p of plot.poly) take(p.x, p.z);
+  }
   if (!Number.isFinite(minX)) return { cx: 0, cz: 0, range: 900 };
   const cx = (minX + maxX) / 2;
   const cz = (minZ + maxZ) / 2;

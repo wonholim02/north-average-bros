@@ -19,6 +19,8 @@ export type Plot = {
   w: number;
   d: number;
   yaw?: number;
+  /** World-space ring, scaled with the rest of the plot. */
+  poly?: { x: number; z: number }[];
   kind: 'building' | 'field' | 'lot';
   label?: string;
   round?: boolean;

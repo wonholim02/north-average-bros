@@ -576,15 +576,6 @@ function southEast(b: Builder, markers: Marker[], avoid: Avoid[]): void {
 }
 
 function academicCore(b: Builder, markers: Marker[], avoid: Avoid[]): void {
-  const halls: [number, number, number, number, number, MatId, string][] = [
-    [33.77515, -84.4017, 22, 14, 10, 'brickDark', 'ISyE Annex'],
-  ];
-  for (const [lat, lng, w, d, h, mat, label] of halls) {
-    const p = block(b, lat, lng, w, d, h, mat);
-    note(avoid, p, Math.max(w, d) * 0.55);
-    mark(markers, p, label);
-  }
-
   const boggs = fit(b, -265, -199, 32.3, 65.7, 16, 'brick');
   const ferst = fit(b, -237, -174, 23.9, 41.6, 12, 'brick');
   const exhibit = fit(b, -367, -142, 45.6, 31.3, 10, 'trim');

@@ -23,6 +23,7 @@ export function compactCampusZone(zone: ZoneBuild): void {
     pt(plot);
     plot.w *= s;
     plot.d *= s;
+    if (plot.poly) for (const p of plot.poly) pt(p);
   }
   for (const marker of zone.markers) pt(marker);
   for (const water of zone.water) {

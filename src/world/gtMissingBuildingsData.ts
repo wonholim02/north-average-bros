@@ -24,6 +24,8 @@ export type GtMissingBuilding = {
   trimM?: number;
   unnamed?: boolean;
   note?: string;
+  /** Compact-metre ring, x east and z south. */
+  polygon?: [number, number][];
 };
 
 export const GT_MISSING_BUILDINGS: GtMissingBuilding[] = [
