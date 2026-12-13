@@ -410,9 +410,12 @@ export class Game {
       prompt,
       district: zone.build.districtAt(here.x, here.z),
       roads: zone.build.roads,
+      plots: zone.build.plots,
       markers: zone.build.markers,
-      water: zone.build.water,
-      cars: zone.cars.map((c) => c.position()),
+      cars: zone.cars.map((c) => {
+        const p = c.position();
+        return { x: p.x, z: p.z, yaw: c.yaw };
+      }),
     });
     this.publish();
   }

@@ -11,7 +11,18 @@ export type BoardingPad = {
   radius: number;
 };
 
-export type RoadLine = { pts: { x: number; z: number }[]; kind: 'street' | 'highway' };
+export type RoadLine = { pts: { x: number; z: number }[]; kind: 'street' | 'highway' | 'avenue' | 'path' };
+
+export type Plot = {
+  x: number;
+  z: number;
+  w: number;
+  d: number;
+  yaw?: number;
+  kind: 'building' | 'field';
+  label?: string;
+  round?: boolean;
+};
 export type Marker = { x: number; z: number; label: string; color: string };
 export type WaterRect = { x: number; z: number; w: number; d: number };
 
@@ -30,6 +41,7 @@ export type ZoneBuild = {
   core: Group;
   colliders: ColliderBox[];
   roads: RoadLine[];
+  plots: Plot[];
   markers: Marker[];
   water: WaterRect[];
   districtAt: (x: number, z: number) => string;

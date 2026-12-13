@@ -19,8 +19,8 @@ import { fillCampus } from './campusFill';
 import { addGround, placeJet, placeSign } from './dress';
 import { Builder } from './geom';
 import { plantLine, scatter, type PropKit } from './props';
-import { addRoad, bridgeEW, closestX, flat } from './roads';
-import type { Marker, RoadLine, ZoneBuild } from './types';
+import { addRoad, bridgeEW, closestX, flat, flushRoads } from './roads';
+import type { Marker, Plot, RoadLine, ZoneBuild } from './types';
 import { FEATURE_EXPANDED_WORLD } from './flags';
 
 const GOLD = '#f0d78c';
@@ -29,6 +29,7 @@ const NAVY = '#003057';
 export function buildAtlanta(mats: MaterialLib, props: PropKit): ZoneBuild {
   const b = new Builder(true);
   const roads: RoadLine[] = [];
+  const plots: Plot[] = [];
   const markers: Marker[] = [];
   const rand = rng(1985);
   const mark = (x: number, z: number, label: string, color = GOLD) => markers.push({ x, z, label, color });
@@ -74,31 +75,7 @@ export function buildAtlanta(mats: MaterialLib, props: PropKit): ZoneBuild {
     addRoad(b, bridgeEW(naZ, -1500, 1200, hx(naZ)), { width: 16, kind: 'avenue', map: roads });
     addRoad(b, bridgeEW(fifthZ, -400, 1100, hx(fifthZ)), { width: 14, kind: 'avenue', map: roads });
     addRoad(b, bridgeEW(tenthZ, -1500, 1100, hx(tenthZ)), { width: 14, kind: 'avenue', map: roads });
-  } else {
-    addRoad(b, flat([{ x: west + 12, z: naZ }, { x: east - 12, z: naZ }]), { width: 16, kind: 'avenue', map: roads });
-    addRoad(b, flat([{ x: west + 12, z: fifthZ }, { x: east - 12, z: fifthZ }]), { width: 14, kind: 'avenue', map: roads });
-    addRoad(b, flat([{ x: west + 18, z: tenthZ }, { x: east - 18, z: tenthZ }]), { width: 12, kind: 'street', map: roads });
   }
-
-  const cherryX = ll(33.774, -84.39595).x;
-  addRoad(b, flat([{ x: cherryX, z: naZ + 20 }, { x: cherryX, z: fifthZ - 30 }]), { width: 10, kind: 'street', map: roads });
-  const techwoodX = ll(33.773, -84.39155).x;
-  addRoad(b, flat([{ x: techwoodX, z: naZ }, { x: techwoodX, z: tenthZ }]), { width: 11, kind: 'street', map: roads });
-  addRoad(
-    b,
-    flat([
-      { x: A.crc.x + 20, z: A.crc.z + 30 },
-      ll(33.7761, -84.4005),
-      { x: A.klaus.x, z: A.klaus.z + 78 },
-      { x: techwoodX, z: fifthZ - 10 },
-    ]),
-    { width: 11, kind: 'street', map: roads },
-  );
-  addRoad(b, flat([{ x: cherryX, z: A.bobbyDodd.z - 80 }, { x: techwoodX + 10, z: A.bobbyDodd.z - 80 }]), {
-    width: 10,
-    kind: 'street',
-    map: roads,
-  });
   if (FEATURE_EXPANDED_WORLD) {
     addRoad(b, flat([ll(33.7702, -84.404), { x: A.paloma1.x + 40, z: A.paloma1.z + 30 }, ll(33.7774, -84.4102)]), {
       width: 12,
@@ -106,7 +83,6 @@ export function buildAtlanta(mats: MaterialLib, props: PropKit): ZoneBuild {
       map: roads,
     });
   }
-  addRoad(b, flat([ll(33.7695, -84.4035), ll(33.781, -84.4038)]), { width: 12, kind: 'avenue', map: roads });
   const peach = [ll(33.7589, -84.3879), ll(33.7709, -84.3863), ll(33.7765, -84.3866), ll(33.7812, -84.3852), ll(33.82, -84.372), A.buckhead];
   const i85 = [ll(33.8005, -84.3935), ll(33.83, -84.355), ll(33.88, -84.29), ll(33.93, -84.21), A.duluth];
   if (FEATURE_EXPANDED_WORLD) {
@@ -139,7 +115,7 @@ export function buildAtlanta(mats: MaterialLib, props: PropKit): ZoneBuild {
     airport(b, mats);
   }
   campusDetail(b);
-  fillCampus(b, roads, markers, rand);
+  fillCampus(b, roads, plots, markers, rand);
 
   const avoid = [
     { ...A.techTower, r: 34 },
@@ -158,8 +134,7 @@ export function buildAtlanta(mats: MaterialLib, props: PropKit): ZoneBuild {
     scatter(b, A.emory.x - 80, A.emory.z - 80, A.emory.x + 90, A.emory.z + 90, 36, 'oak', rand, []);
     scatter(b, A.paloma1.x - 80, A.paloma1.z - 60, A.paloma1.x + 80, A.paloma2.z + 40, 16, 'oak', rand, avoid);
   }
-  plantLine(b, [{ x: cherryX, z: naZ }, { x: cherryX, z: A.library.z }], 28, 9, 'lamp', rand);
-  plantLine(b, [{ x: -200, z: naZ }, { x: 250, z: naZ }], 32, 12, 'oak', rand);
+  plantLine(b, [{ x: -220, z: naZ }, { x: 260, z: naZ }], 32, 16, 'oak', rand);
 
   placeSign(b.core, 'GEORGIA TECH', A.techTower.x + 36, 2.1, A.techTower.z + 78, 0.5, 6, 1.15, GOLD, NAVY);
   if (FEATURE_EXPANDED_WORLD) {
@@ -185,6 +160,7 @@ export function buildAtlanta(mats: MaterialLib, props: PropKit): ZoneBuild {
   mark(A.duluth.x, A.duluth.z, 'H Mart Duluth');
   mark(A.atl.x, A.atl.z, 'ATL');
 
+  flushRoads();
   b.chunks.finalize(mats, props.geos, props.mats);
   return {
     id: 'atlanta',
@@ -192,6 +168,7 @@ export function buildAtlanta(mats: MaterialLib, props: PropKit): ZoneBuild {
     core: b.core,
     colliders: b.colliders,
     roads,
+    plots,
     markers,
     water: [],
     districtAt,
@@ -444,7 +421,6 @@ function techTower(b: Builder): void {
   }
   for (const [dx, dz] of [[-12, 22], [13, 26], [-16, 34], [15, 38]] as const) dogwood(b.core, bloomMat, x + dx, portZ + dz);
 
-  addRoad(b, flat([{ x: x - 70, z: z + 48 }, { x: x + 78, z: z + 48 }]), { width: 12, kind: 'street' });
   b.box(true, 'paver', 10, 0.06, 24, x, 0.07, z + 32);
 }
 
@@ -983,12 +959,8 @@ function campusDetail(b: Builder): void {
   b.box(true, 'grass', 26, 0.16, 8, hill.x, 0.1, hill.z + 28);
   b.box(true, 'grass', 20, 0.18, 6, hill.x, 0.22, hill.z + 22);
   b.box(true, 'stone', 14, 0.14, 5, hill.x, 0.32, hill.z + 18);
-  const greenX = (A.clough.x + A.library.x) / 2 + 18;
-  const greenZ = (A.clough.z + A.library.z) / 2;
   const scX = (A.clough.x + A.library.x) / 2 + 26;
   const scZ = (A.clough.z + A.library.z) / 2 + 46;
-  addRoad(b, flat([{ x: greenX - 28, z: greenZ - 22 }, { x: greenX + 28, z: greenZ + 22 }]), { width: 4, kind: 'local', sidewalk: false });
-  addRoad(b, flat([{ x: greenX - 28, z: greenZ + 22 }, { x: greenX + 28, z: greenZ - 22 }]), { width: 4, kind: 'local', sidewalk: false });
   studentCenter(b, scX, scZ);
   b.box(true, 'brick', 28, 14, 18, A.skiles.x + 36, 7, A.skiles.z - 8, {}, true);
   b.box(true, 'concrete', 30, 1, 20, A.skiles.x + 36, 14.6, A.skiles.z - 8);
@@ -996,10 +968,6 @@ function campusDetail(b: Builder): void {
   b.box(true, 'brick', 34, 16, 22, A.library.x + 78, 8, A.library.z - 18, {}, true);
   b.box(true, 'glass', 22, 8, 0.4, A.library.x + 78, 6, A.library.z - 6);
   placeSign(b.core, 'CHEMISTRY', A.library.x + 78, 12, A.library.z - 6, 0, 8, 1.3, '#e8fff0', '#143028');
-  const hemX = ll(33.775, -84.401).x;
-  addRoad(b, flat([{ x: hemX, z: ll(33.7712, -84.401).z }, { x: hemX, z: ll(33.78, -84.401).z }]), { width: 10, kind: 'street' });
-  addRoad(b, flat([{ x: A.klaus.x + 40, z: A.klaus.z }, { x: A.library.x + 90, z: A.library.z - 10 }]), { width: 9, kind: 'street' });
-  addRoad(b, flat([{ x: A.skiles.x - 8, z: A.skiles.z + 24 }, { x: A.skiles.x + 8, z: A.skiles.z - 24 }]), { width: 5, kind: 'local', sidewalk: false });
   placeSign(b.core, '5TH ST BRIDGE', 360, 9, ll(33.77645, -84.3948).z, Math.PI / 2, 8, 1.3, '#fff', '#1d6b3a');
   placeSign(b.core, 'STINGER', A.techTower.x + 28, 3.1, ll(33.77115, -84.3948).z - 8, 0, 5, 1.1, '#f0d78c', '#003057');
   placeSign(b.core, 'GRANT FIELD', A.bobbyDodd.x, 3.2, A.bobbyDodd.z + 78, 0, 8, 1.3, '#003057', '#e6c15a');

@@ -5,7 +5,7 @@ import { rng } from '../core/math';
 import { addGround, placeJet, placeSign } from './dress';
 import { Builder, compressZone } from './geom';
 import { plantLine, scatter, type PropKit } from './props';
-import { addRoad, flat, type Pt } from './roads';
+import { addRoad, flat, flushRoads, type Pt } from './roads';
 import type { Marker, RoadLine, WaterRect, ZoneBuild } from './types';
 
 export const FERRY = { x: 250, z: -2320 };
@@ -149,6 +149,7 @@ export function buildCalifornia(mats: MaterialLib, props: PropKit): ZoneBuild {
   mark(BERKELEY.x, BERKELEY.z, 'Berkeley');
   mark(FREMONT.x, FREMONT.z, 'Tesla Factory');
 
+  flushRoads();
   b.chunks.finalize(mats, props.geos, props.mats);
   compressZone(b.root, b.colliders, BAY_SCALE);
   const sc = <T extends { x: number; z: number }>(p: T): T => {
@@ -175,6 +176,7 @@ export function buildCalifornia(mats: MaterialLib, props: PropKit): ZoneBuild {
     core: b.core,
     colliders: b.colliders,
     roads,
+    plots: [],
     markers,
     water: waterRects,
     districtAt,

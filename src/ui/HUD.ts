@@ -1,4 +1,5 @@
-import type { Marker, RoadLine, WaterRect } from '../world/types';
+import type { Marker, Plot, RoadLine } from '../world/types';
+import { drawCampusScene, frameCampus, type MapCar, type MapView } from './campusMapDraw';
 
 export type Prompt = { kind: 'none' } | { kind: 'drive' } | { kind: 'exit' } | { kind: 'board'; text: string };
 
@@ -16,6 +17,15 @@ export class HUD {
   private readonly enterBtn: HTMLElement | null;
   private lastDistrict = '';
   private bannerTimer = 0;
+  private readonly fullMap: HTMLElement;
+  private readonly fullCanvas: HTMLCanvasElement;
+  private readonly fullCtx: CanvasRenderingContext2D;
+  private mapView: MapView = { cx: -360, cz: -420, range: 980 };
+  private framed = false;
+  private dragging = false;
+  private dragX = 0;
+  private dragY = 0;
+  mapOpen = false;
 
   constructor() {
     this.map = document.getElementById('minimap') as HTMLCanvasElement;
@@ -32,6 +42,29 @@ export class HUD {
     this.bannerName = must('banner-name');
     this.label = must('minimap-label');
     this.enterBtn = document.getElementById('btn-enter');
+    this.fullMap = must('campus-map');
+    this.fullCanvas = document.getElementById('campus-map-canvas') as HTMLCanvasElement;
+    const fullCtx = this.fullCanvas.getContext('2d');
+    if (!fullCtx) throw new Error('Campus map canvas is unavailable');
+    this.fullCtx = fullCtx;
+    this.bindMap();
+  }
+
+  toggleMap(): void {
+    if (this.mapOpen) this.closeMap();
+    else this.openMap();
+  }
+
+  openMap(): void {
+    this.mapOpen = true;
+    this.fullMap.hidden = false;
+    if (document.pointerLockElement) document.exitPointerLock();
+  }
+
+  closeMap(): void {
+    this.mapOpen = false;
+    this.fullMap.hidden = true;
+    this.dragging = false;
   }
 
   update(state: {
@@ -44,9 +77,9 @@ export class HUD {
     prompt: Prompt;
     district: string;
     roads: RoadLine[];
+    plots: Plot[];
     markers: Marker[];
-    water: WaterRect[];
-    cars: { x: number; z: number }[];
+    cars: MapCar[];
   }): void {
     this.label.textContent = state.district;
     if (state.district !== this.lastDistrict) {
@@ -74,6 +107,7 @@ export class HUD {
     this.speedNum.textContent = String(Math.round(Math.abs(state.speed) * 3.6)).padStart(2, '0');
     this.drawCompass(state.camYaw);
     this.drawMap(state);
+    if (this.mapOpen) this.drawFull(state);
   }
 
   private drawCompass(camYaw: number): void {
@@ -112,83 +146,101 @@ export class HUD {
     yaw: number;
     driving: boolean;
     roads: RoadLine[];
+    plots: Plot[];
     markers: Marker[];
-    water: WaterRect[];
-    cars: { x: number; z: number }[];
+    cars: MapCar[];
   }): void {
-    const ctx = this.mapCtx;
-    const s = this.map.width;
-    const c = s / 2;
-    const range = state.driving ? 620 : 190;
-    ctx.clearRect(0, 0, s, s);
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(c, c, c - 4, 0, Math.PI * 2);
-    ctx.clip();
-    ctx.fillStyle = '#102033';
-    ctx.fillRect(0, 0, s, s);
-    const project = (x: number, z: number) => ({
-      x: c + ((x - state.x) / range) * (c - 10),
-      y: c + ((z - state.z) / range) * (c - 10),
+    const range = state.driving ? 620 : 220;
+    drawCampusScene(
+      this.mapCtx,
+      this.map.width,
+      this.map.height,
+      { cx: state.x, cz: state.z, range },
+      state,
+      { circular: true, labels: false, north: true },
+    );
+  }
+
+  private drawFull(state: {
+    x: number;
+    z: number;
+    yaw: number;
+    roads: RoadLine[];
+    plots: Plot[];
+    markers: Marker[];
+    cars: MapCar[];
+  }): void {
+    if (!this.framed && state.roads.length) {
+      this.mapView = frameCampus(state.roads, state.plots);
+      this.framed = true;
+    }
+    const rect = this.fullCanvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(320, Math.floor(rect.width * dpr));
+    const h = Math.max(240, Math.floor(rect.height * dpr));
+    if (this.fullCanvas.width !== w || this.fullCanvas.height !== h) {
+      this.fullCanvas.width = w;
+      this.fullCanvas.height = h;
+    }
+    drawCampusScene(this.fullCtx, w, h, this.mapView, state, { labels: true, north: false });
+  }
+
+  private bindMap(): void {
+    const open = document.getElementById('minimap-open');
+    open?.addEventListener('pointerdown', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      this.openMap();
     });
-    for (const w of state.water) {
-      const p = project(w.x - w.w / 2, w.z - w.d / 2);
-      const q = project(w.x + w.w / 2, w.z + w.d / 2);
-      ctx.fillStyle = 'rgba(58, 140, 180, 0.45)';
-      ctx.fillRect(p.x, p.y, q.x - p.x, q.y - p.y);
-    }
-    for (const road of state.roads) {
-      ctx.beginPath();
-      road.pts.forEach((p, i) => {
-        const sxy = project(p.x, p.z);
-        if (i === 0) ctx.moveTo(sxy.x, sxy.y);
-        else ctx.lineTo(sxy.x, sxy.y);
-      });
-      ctx.strokeStyle = road.kind === 'highway' ? '#d7b15a' : '#8d97a3';
-      ctx.lineWidth = road.kind === 'highway' ? 4 : 2;
-      ctx.stroke();
-    }
-    ctx.font = '600 11px sans-serif';
-    ctx.textAlign = 'center';
-    for (const m of state.markers) {
-      const p = project(m.x, m.z);
-      if (Math.hypot(p.x - c, p.y - c) > c - 8) continue;
-      ctx.fillStyle = m.color;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, 3.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#f4f0e6';
-      ctx.fillText(m.label, p.x, p.y - 7);
-    }
-    for (const car of state.cars) {
-      const p = project(car.x, car.z);
-      ctx.fillStyle = '#7ec8ff';
-      ctx.fillRect(p.x - 3, p.y - 2, 6, 4);
-    }
-    ctx.save();
-    ctx.translate(c, c);
-    const noseX = -Math.sin(state.yaw);
-    const noseZ = -Math.cos(state.yaw);
-    ctx.rotate(Math.atan2(noseX, -noseZ));
-    ctx.fillStyle = '#f0d78c';
-    ctx.beginPath();
-    ctx.moveTo(0, -9);
-    ctx.lineTo(6, 7);
-    ctx.lineTo(0, 3);
-    ctx.lineTo(-6, 7);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
-    ctx.restore();
-    ctx.strokeStyle = 'rgba(240, 215, 140, 0.85)';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(c, c, c - 4, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.fillStyle = '#f0d78c';
-    ctx.font = '700 14px Impact, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('N', c, 18);
+    document.getElementById('campus-map-close')?.addEventListener('click', () => this.closeMap());
+    this.fullMap.addEventListener('pointerdown', (event) => {
+      if (event.target === this.fullMap) this.closeMap();
+    });
+    this.fullCanvas.addEventListener('pointerdown', (event) => {
+      this.dragging = true;
+      this.dragX = event.clientX;
+      this.dragY = event.clientY;
+      this.fullCanvas.setPointerCapture(event.pointerId);
+    });
+    this.fullCanvas.addEventListener('pointermove', (event) => {
+      if (!this.dragging) return;
+      const rect = this.fullCanvas.getBoundingClientRect();
+      const half = Math.min(rect.width, rect.height) / 2 - 28;
+      const scale = half / Math.max(40, this.mapView.range);
+      this.mapView.cx -= (event.clientX - this.dragX) / scale;
+      this.mapView.cz -= (event.clientY - this.dragY) / scale;
+      this.dragX = event.clientX;
+      this.dragY = event.clientY;
+    });
+    const end = () => {
+      this.dragging = false;
+    };
+    this.fullCanvas.addEventListener('pointerup', end);
+    this.fullCanvas.addEventListener('pointercancel', end);
+    this.fullCanvas.addEventListener(
+      'wheel',
+      (event) => {
+        event.preventDefault();
+        const factor = event.deltaY > 0 ? 1.12 : 0.89;
+        this.mapView.range = Math.max(160, Math.min(2200, this.mapView.range * factor));
+      },
+      { passive: false },
+    );
+    window.addEventListener('keydown', (event) => {
+      if (event.code === 'KeyM' && !event.repeat) {
+        const settings = document.getElementById('settings');
+        const picker = document.getElementById('picker');
+        if (settings && !settings.hidden) return;
+        if (picker && !picker.hidden) return;
+        event.preventDefault();
+        this.toggleMap();
+        return;
+      }
+      if (event.code === 'Escape' && this.mapOpen) {
+        event.preventDefault();
+        this.closeMap();
+      }
+    });
   }
 }
 

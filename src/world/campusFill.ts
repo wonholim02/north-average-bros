@@ -3,8 +3,8 @@ import { A, ll } from '../core/Coordinates';
 import { placeSign } from './dress';
 import type { Builder } from './geom';
 import { plantLine, scatter, tree } from './props';
-import { addRoad, flat } from './roads';
-import type { Marker, RoadLine } from './types';
+import { layCampusRoads } from './campusRoads';
+import type { Marker, Plot, RoadLine } from './types';
 
 const GOLD = '#f0d78c';
 const NAVY = '#003057';
@@ -205,11 +205,7 @@ function note(avoid: Avoid[], p: { x: number; z: number }, r: number): void {
   avoid.push({ x: p.x, z: p.z, r });
 }
 
-function street(b: Builder, roads: RoadLine[], pts: { x: number; z: number }[], width: number, kind: 'street' | 'avenue' | 'local' = 'street'): void {
-  addRoad(b, flat(pts), { width, kind, map: roads, sidewalk: kind !== 'local' });
-}
-
-export function fillCampus(b: Builder, roads: RoadLine[], markers: Marker[], rand: () => number): void {
+export function fillCampus(b: Builder, roads: RoadLine[], plots: Plot[], markers: Marker[], rand: () => number): { x: number; z: number }[] {
   const avoid: Avoid[] = [
     { ...A.techTower, r: 40 },
     { ...A.bobbyDodd, r: 86 },
@@ -221,42 +217,23 @@ export function fillCampus(b: Builder, roads: RoadLine[], markers: Marker[], ran
     { ...A.crc, r: 58 },
   ];
 
-  const ns = (lng: number, lat0: number, lat1: number) => [ll(lat0, lng), ll(lat1, lng)];
-  const ew = (lat: number, lng0: number, lng1: number) => [ll(lat, lng0), ll(lat, lng1)];
-
-  street(b, roads, ns(-84.4076, 33.7713, 33.7812), 12, 'avenue');
-  street(b, roads, ns(-84.4037, 33.7713, 33.78115), 11, 'avenue');
-  street(b, roads, ns(-84.3987, 33.7756, 33.7809), 10, 'street');
-  street(b, roads, ns(-84.3922, 33.7712, 33.7811), 11, 'avenue');
-  street(b, roads, [ll(33.7765, -84.39595), ll(33.78105, -84.39595)], 10, 'street');
-  street(b, roads, ew(33.77405, -84.3924, -84.3892), 9, 'street');
-  street(
-    b,
-    roads,
-    [
-      ll(33.7717, -84.3964),
-      ll(33.7735, -84.3972),
-      ll(33.7748, -84.3987),
-      ll(33.7757, -84.4005),
-      ll(33.7769, -84.4007),
-      ll(33.77835, -84.3997),
-      ll(33.7793, -84.3977),
-      ll(33.78035, -84.3961),
-    ],
-    11,
-    'avenue',
-  );
-  street(b, roads, ns(-84.40455, 33.7757, 33.7782), 8, 'local');
-
-  placeSign(b.core, 'TECH PKWY', ll(33.7722, -84.4076).x, 3.2, ll(33.7722, -84.4076).z, Math.PI / 2, 6, 1.1, GOLD, NAVY);
-  placeSign(b.core, 'HEMPHILL', ll(33.7726, -84.4037).x, 3.2, ll(33.7726, -84.4037).z, Math.PI / 2, 6, 1.1, '#f7f4ee', '#2a3036');
-  placeSign(b.core, 'FERST DR', ll(33.7748, -84.3987).x, 3.2, ll(33.7748, -84.3987).z, 0.5, 6, 1.1, GOLD, NAVY);
-  placeSign(b.core, 'STATE ST', ll(33.7776, -84.3987).x, 3.2, ll(33.7776, -84.3987).z, Math.PI / 2, 5.5, 1.05, '#f7f4ee', '#2a3036');
-  placeSign(b.core, 'FOWLER ST', ll(33.7732, -84.3922).x, 3.2, ll(33.7732, -84.3922).z, Math.PI / 2, 6, 1.1, GOLD, NAVY);
-  placeSign(b.core, '10TH ST', ll(33.78105, -84.3975).x, 3.2, ll(33.78105, -84.3975).z, 0, 5.5, 1.05, '#f7f4ee', '#1d6b3a');
+  const keepout = layCampusRoads(b, roads, plots, markers);
+  const signAt = (lat: number, lng: number) => ll(lat, lng);
+  const pkwy = signAt(33.7735, -84.40615);
+  const hem = signAt(33.7793, -84.40235);
+  const ferst = signAt(33.7767, -84.3974);
+  const state = signAt(33.7789, -84.3977);
+  const fowler = signAt(33.7749, -84.39175);
+  const tenth = signAt(33.78082, -84.3972);
+  placeSign(b.core, 'TECH PKWY', pkwy.x, 3.2, pkwy.z, Math.PI / 2, 6, 1.1, GOLD, NAVY);
+  placeSign(b.core, 'HEMPHILL', hem.x, 3.2, hem.z, 0.7, 6, 1.1, '#f7f4ee', '#2a3036');
+  placeSign(b.core, 'FERST DR', ferst.x, 3.2, ferst.z, 0.15, 6, 1.1, GOLD, NAVY);
+  placeSign(b.core, 'STATE ST', state.x, 3.2, state.z, Math.PI / 2, 5.5, 1.05, '#f7f4ee', '#2a3036');
+  placeSign(b.core, 'FOWLER ST', fowler.x, 3.2, fowler.z, Math.PI / 2, 6, 1.1, GOLD, NAVY);
+  placeSign(b.core, '10TH ST', tenth.x, 3.2, tenth.z, 0, 5.5, 1.05, '#f7f4ee', '#1d6b3a');
 
   westCampus(b, markers, avoid);
-  northCentral(b, markers, avoid, roads, rand);
+  northCentral(b, markers, avoid, rand);
   northEast(b, markers, avoid);
   southEast(b, markers, avoid);
   academicCore(b, markers, avoid);
@@ -266,12 +243,11 @@ export function fillCampus(b: Builder, roads: RoadLine[], markers: Marker[], ran
   scatter(b, -200, -980, 80, -760, 16, 'oak', rand, avoid);
   scatter(b, 250, -220, 520, -40, 14, 'oak', rand, avoid);
   scatter(b, -360, -220, -140, -40, 12, 'oak', rand, avoid);
-  plantLine(b, ns(-84.4037, 33.772, 33.7806), 26, 11, 'oak', rand);
-  plantLine(b, ns(-84.3922, 33.772, 33.7802), 28, -11, 'oak', rand);
-  plantLine(b, [ll(33.7748, -84.3987), ll(33.7786, -84.3996), ll(33.7802, -84.3964)], 24, 10, 'oak', rand);
-  plantLine(b, ns(-84.4076, 33.7724, 33.7804), 34, 9, 'lamp', rand);
-  plantLine(b, ns(-84.3987, 33.776, 33.7804), 32, 8, 'lamp', rand);
-  canopy(b, -1080, -980, 540, 90, 24, avoid, rand);
+  plantLine(b, [ll(33.77116, -84.406), ll(33.77116, -84.392)], 30, 14, 'oak', rand);
+  plantLine(b, [ll(33.78108, -84.406), ll(33.78108, -84.39)], 32, -14, 'lamp', rand);
+  plantLine(b, [ll(33.7735, -84.4065), ll(33.7788, -84.4071)], 34, 12, 'lamp', rand);
+  canopy(b, -1080, -980, 540, 90, 24, avoid, rand, keepout);
+  return keepout;
 }
 
 const ROAD_X = [-1130, -824, -361, -106, 241, 301];
@@ -286,6 +262,7 @@ function canopy(
   step: number,
   avoid: Avoid[],
   rand: () => number,
+  keepout: { x: number; z: number }[] = [],
 ): void {
   for (let x = x0; x <= x1; x += step) {
     for (let z = z0; z <= z1; z += step) {
@@ -293,6 +270,7 @@ function canopy(
       const pz = z + (rand() - 0.5) * step * 0.55;
       if (ROAD_X.some((vx) => Math.abs(px - vx) < 10)) continue;
       if (ROAD_Z.some((hz) => Math.abs(pz - hz) < 10)) continue;
+      if (keepout.some((k) => (px - k.x) * (px - k.x) + (pz - k.z) * (pz - k.z) < 144)) continue;
       let blocked = false;
       for (const a of avoid) {
         const dx = px - a.x;
@@ -342,7 +320,7 @@ function westCampus(b: Builder, markers: Marker[], avoid: Avoid[]): void {
 
   const couch = linedField(b, 33.7797, -84.40415, 78, 58, 4);
   note(avoid, couch, 52);
-  mark(markers, couch, 'Couch Park');
+  mark(markers, couch, 'Burger Bowl');
   for (let i = 0; i < 10; i++) {
     const a = (i / 10) * Math.PI * 2;
     tree(b, 'oak', couch.x + Math.cos(a) * 46, couch.z + Math.sin(a) * 36, 1.15, a, true);
@@ -363,9 +341,9 @@ function westCampus(b: Builder, markers: Marker[], avoid: Avoid[]): void {
   placeSign(b.core, 'WHITEHEAD', whitehead.x, 8, whitehead.z + 12, 0, 8, 1.1, NAVY, '#f7f4ee');
 }
 
-function northCentral(b: Builder, markers: Marker[], avoid: Avoid[], roads: RoadLine[], rand: () => number): void {
+function northCentral(b: Builder, markers: Marker[], avoid: Avoid[], rand: () => number): void {
   const gtriA = block(b, 33.78155, -84.4015, 48, 22, 16, 'concrete');
-  const gtriB = block(b, 33.7813, -84.3995, 36, 20, 14, 'brick');
+  const gtriB = block(b, 33.78142, -84.3995, 36, 20, 14, 'brick');
   note(avoid, gtriA, 28);
   note(avoid, gtriB, 22);
   mark(markers, gtriA, 'GTRI');
@@ -378,15 +356,9 @@ function northCentral(b: Builder, markers: Marker[], avoid: Avoid[], roads: Road
   mark(markers, northDeck, 'North Deck W23');
 
   const eco = ll(33.77815, -84.40155);
-  b.cyl(true, 'grass', 28, 28, 0.16, eco.x, 0.1, eco.z, {}, 22);
+  b.cyl(true, 'grass', 28, 28, 0.06, eco.x, 0.03, eco.z, {}, 22);
   b.cyl(true, 'stone', 4.2, 4.2, 0.5, eco.x, 0.35, eco.z, {}, 12);
   b.cyl(true, 'water', 2.4, 2.4, 0.2, eco.x, 0.55, eco.z, {}, 12);
-  const ring: { x: number; z: number }[] = [];
-  for (let i = 0; i <= 10; i++) {
-    const a = (i / 10) * Math.PI * 2;
-    ring.push({ x: eco.x + Math.cos(a) * 20, z: eco.z + Math.sin(a) * 20 });
-  }
-  addRoad(b, flat(ring, 0.08), { width: 3.5, kind: 'local', map: roads, sidewalk: false });
   for (let i = 0; i < 14; i++) {
     const a = (i / 14) * Math.PI * 2 + 0.2;
     tree(b, 'oak', eco.x + Math.cos(a) * 34, eco.z + Math.sin(a) * 34, 1.05 + (i % 3) * 0.12, a, true);

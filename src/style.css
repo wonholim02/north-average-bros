@@ -67,13 +67,129 @@ body.playing #hud {
   top: calc(12px + env(safe-area-inset-top));
   right: calc(12px + env(safe-area-inset-right));
   width: 168px;
+  pointer-events: auto;
+}
+
+#minimap-open {
+  position: relative;
+  width: 168px;
+  height: 168px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  background: transparent;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+#minimap-open:focus-visible {
+  outline: 2px solid #f0d78c;
+  outline-offset: 3px;
 }
 
 #minimap {
   width: 168px;
   height: 168px;
   border-radius: 50%;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  display: block;
+  pointer-events: none;
+}
+
+.map-badge {
+  position: absolute;
+  right: 8px;
+  bottom: 10px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #003057;
+  color: #f0d78c;
+  border: 1px solid #f0d78c;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0;
+  pointer-events: none;
+}
+
+#minimap-open:hover .map-badge {
+  background: #f0d78c;
+  color: #003057;
+}
+
+#campus-map {
+  position: fixed;
+  inset: 0;
+  z-index: 36;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 12, 24, 0.72);
+  pointer-events: auto;
+}
+
+#campus-map[hidden] {
+  display: none !important;
+}
+
+.campus-map-card {
+  width: min(1100px, calc(100vw - 28px));
+  height: min(820px, calc(100vh - 28px));
+  display: flex;
+  flex-direction: column;
+  background: #10241c;
+  color: #f7f3ea;
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(240, 215, 140, 0.35);
+}
+
+.campus-map-card header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px 8px;
+}
+
+.campus-map-card header small {
+  display: block;
+  letter-spacing: 0.22em;
+  font-size: 10px;
+  color: #f0d78c;
+}
+
+.campus-map-card header strong {
+  font-size: 22px;
+  letter-spacing: 0.04em;
+}
+
+.campus-map-card header button {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid rgba(240, 215, 140, 0.6);
+  background: transparent;
+  color: #f7f3ea;
+  font-size: 24px;
+  cursor: pointer;
+}
+
+#campus-map-canvas {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  display: block;
+  cursor: grab;
+  touch-action: none;
+}
+
+.campus-map-card footer {
+  padding: 8px 16px 12px;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: rgba(247, 243, 234, 0.78);
 }
 
 #minimap-label {
@@ -548,7 +664,7 @@ body.playing.coarse #touch {
 @media (max-width: 900px) {
   #compass { display: none; }
   .minimap-wrap { width: 112px; }
-  #minimap { width: 112px; height: 112px; }
+  #minimap-open, #minimap { width: 112px; height: 112px; }
   #hint { display: none; }
   #prompt { bottom: calc(168px + env(safe-area-inset-bottom)); font-size: 12px; }
   #speed { bottom: calc(168px + env(safe-area-inset-bottom)); }

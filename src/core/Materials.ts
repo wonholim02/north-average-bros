@@ -30,6 +30,10 @@ export type MatId =
   | 'emissive'
   | 'lineYellow'
   | 'lineWhite'
+  | 'crosswalk'
+  | 'asphaltHi'
+  | 'asphaltPad'
+  | 'walkway'
   | 'paver'
   | 'stucco'
   | 'bark'
@@ -143,14 +147,26 @@ export function createMaterials(): MaterialLib {
     grain(ctx, s, 14);
   }, 2);
   const asphalt = canvasTex(256, (ctx, s) => {
-    ctx.fillStyle = '#2c3036';
+    ctx.fillStyle = '#2d3138';
     ctx.fillRect(0, 0, s, s);
-    ctx.fillStyle = '#3a342e';
-    ctx.fillRect(0, s * 0.42, s, s * 0.12);
-    grain(ctx, s, 42);
-    ctx.fillStyle = 'rgba(0,0,0,0.18)';
-    for (let i = 0; i < 18; i++) ctx.fillRect(Math.random() * s, Math.random() * s, 28, 3);
+    for (let i = 0; i < 1400; i++) {
+      const g = 58 + Math.random() * 46;
+      ctx.fillStyle = `rgba(${g},${g - 6},${g - 10},0.45)`;
+      ctx.fillRect(Math.random() * s, Math.random() * s, 1.4, 1.4);
+    }
+    ctx.fillStyle = 'rgba(18,16,14,0.28)';
+    for (let i = 0; i < 22; i++) ctx.fillRect(Math.random() * s, Math.random() * s, 36, 2.5);
+    grain(ctx, s, 26);
   }, 4);
+  const walkwayTex = canvasTex(256, (ctx, s) => {
+    ctx.fillStyle = '#d8d5ce';
+    ctx.fillRect(0, 0, s, s);
+    ctx.strokeStyle = 'rgba(168,164,156,0.65)';
+    ctx.lineWidth = 3;
+    const n = 4;
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) ctx.strokeRect(x * (s / n) + 4, y * (s / n) + 4, s / n - 8, s / n - 8);
+    grain(ctx, s, 10);
+  }, 2.2);
   const paverTex = canvasTex(256, (ctx, s) => {
     ctx.fillStyle = '#8a5a42';
     ctx.fillRect(0, 0, s, s);
@@ -165,7 +181,7 @@ export function createMaterials(): MaterialLib {
     }
   }, 1.4);
   const sidewalk = canvasTex(256, (ctx, s) => {
-    ctx.fillStyle = '#c5c1b8';
+    ctx.fillStyle = '#d4d0c8';
     ctx.fillRect(0, 0, s, s);
     ctx.strokeStyle = '#a8a49c';
     ctx.lineWidth = 4;
@@ -255,14 +271,18 @@ export function createMaterials(): MaterialLib {
     metal: std(0x8d939c, 0.38, 0.85),
     steel: std(0xc5c8ce, 0.22, 0.95),
     grass: std(0xffffff, 0.95, 0, grass),
-    asphalt: std(0xffffff, 0.94, 0.04, asphalt),
-    sidewalk: std(0xffffff, 0.88, 0.02, sidewalk),
+    asphalt: std(0xffffff, 0.94, 0.04, asphalt, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }),
+    asphaltHi: std(0xffffff, 0.93, 0.05, asphalt, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }),
+    asphaltPad: std(0xffffff, 0.95, 0.04, asphalt, { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }),
+    sidewalk: std(0xffffff, 0.88, 0.02, sidewalk, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }),
+    walkway: std(0xffffff, 0.9, 0.02, walkwayTex, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }),
     seat: std(0xd4a017, 0.7, 0.05),
     water: std(0x3a7ca5, 0.12, 0.2),
     trim: std(0xf4f0e6, 0.55, 0.08),
     emissive: std(0xfff2cc, 1, 0, undefined, { emissive: new Color(0xfff2cc), emissiveIntensity: 1.5 }),
-    lineYellow: std(0xf0d24a, 0.7, 0.02),
-    lineWhite: std(0xf2f2f2, 0.65, 0.02),
+    lineYellow: std(0xe8b838, 0.62, 0.02, undefined, { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }),
+    lineWhite: std(0xf4f4f2, 0.6, 0.02, undefined, { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }),
+    crosswalk: std(0xf7f7f5, 0.55, 0.02, undefined, { polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -12 }),
     paver: std(0xffffff, 0.9, 0.02, paverTex),
     stucco: std(0xffffff, 0.9, 0.02, stucco),
     bark: std(0x5a4636, 0.95, 0),

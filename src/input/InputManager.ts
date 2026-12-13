@@ -178,7 +178,8 @@ export class InputManager {
   private blocked(): boolean {
     const settings = document.getElementById('settings');
     const picker = document.getElementById('picker');
-    return !settings?.hidden || !picker?.hidden;
+    const campusMap = document.getElementById('campus-map');
+    return !settings?.hidden || !picker?.hidden || !campusMap?.hidden;
   }
 
   private bindButton(id: string, fn: () => void): void {
