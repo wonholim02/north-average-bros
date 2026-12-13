@@ -572,8 +572,8 @@ export class Game {
     this.tiles.update(this.camera, this.renderer, tilesOn);
     if (atlanta) atlanta.build.core.visible = !(tilesOn && this.tiles.covering);
     if (this.scripted) {
-      this.fog.near = FEATURE_ATLANTA_REGION ? 380 : 2800;
-      this.fog.far = FEATURE_ATLANTA_REGION ? 1500 : 8000;
+      this.fog.near = FEATURE_ATLANTA_REGION ? 900 : 2800;
+      this.fog.far = FEATURE_ATLANTA_REGION ? 2800 : 8000;
       revealZone(this.active.build.root);
     } else {
       cullZone(this.active.build.root, here.x, here.z, this.quality);
@@ -731,10 +731,10 @@ export class Game {
   private fitFog(): void {
     const far = FEATURE_ATLANTA_REGION
       ? this.quality === 'low'
-        ? 320
+        ? 480
         : this.quality === 'medium'
-          ? 620
-          : 980
+          ? 900
+          : 1700
       : this.quality === 'low'
         ? 190
         : this.quality === 'medium'

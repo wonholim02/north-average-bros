@@ -27,13 +27,13 @@ const frag = /* glsl */ `
   void main() {
     vec3 dir = normalize(vWorld - cameraPosition);
     float h = dir.y;
-    vec3 col = mix(horizon, zenith, smoothstep(0.02, 0.62, h));
-    col = mix(horizon * vec3(0.9, 0.94, 0.9), col, smoothstep(-0.08, 0.18, h));
+    float up = smoothstep(0.0, 0.58, h);
+    vec3 col = mix(horizon, zenith, up);
     float sun = pow(max(dot(dir, sunDir), 0.0), 900.0);
     col += vec3(1.0, 0.95, 0.85) * sun;
     float cloud = sin(dir.x * 9.0 + dir.z * 4.0) * sin(dir.z * 7.0 - dir.x * 3.0);
     cloud = smoothstep(0.25, 0.85, cloud * 0.5 + 0.5);
-    col = mix(col, vec3(0.93, 0.96, 0.99), cloud * smoothstep(0.02, 0.28, h) * 0.62);
+    col = mix(col, vec3(0.93, 0.96, 0.99), cloud * smoothstep(0.1, 0.4, h) * 0.5);
     gl_FragColor = vec4(col, 1.0);
   }
 `;

@@ -1,4 +1,19 @@
-import { BoxGeometry, Group, InstancedMesh, Matrix4, MeshStandardMaterial } from 'three';
+import {
+  BoxGeometry,
+  BufferGeometry,
+  Color,
+  ConeGeometry,
+  DoubleSide,
+  Float32BufferAttribute,
+  Group,
+  InstancedBufferAttribute,
+  InstancedMesh,
+  Matrix4,
+  Mesh,
+  MeshStandardMaterial,
+  Quaternion,
+  Vector3,
+} from 'three';
 import { placeSign } from './dress';
 import type { MatId } from '../core/Materials';
 import { CAMPUS_SCALE, unscaled } from './flags';
@@ -10,6 +25,8 @@ import type { Marker, Plot, RoadLine } from './types';
 
 const S = CAMPUS_SCALE;
 const GOLD = '#f0d78c';
+const HORIZON = new Color('#d5e0ea');
+const GRASS = new Color('#3d5a34');
 
 type Kind =
   | 'spire'
@@ -319,21 +336,35 @@ function canopy(b: Builder, pts: [number, number, 'oak' | 'pine'][]): void {
   }
 }
 
-function highways(b: Builder, roads: RoadLine[]): void {
-  const line = (pts: [number, number][], kind: 'highway' | 'avenue' | 'path' = 'highway') => {
-    addRoad(
-      b,
-      flat(pts.map(([x, z]) => unscaled(x, z)), 0.09),
-      { width: (kind === 'path' ? 4 : kind === 'avenue' ? 14 : 18) / S, kind, map: roads, sidewalk: kind === 'avenue', multiLane: kind === 'highway' },
-    );
-  };
-  line([
+const FREEWAYS: [number, number][][] = [
+  [
     [348, -900],
     [348, -200],
     [360, 200],
     [200, 700],
     [120, 1200],
-  ]);
+  ],
+  [
+    [400, -700],
+    [360, -1000],
+    [340, -1400],
+  ],
+  [
+    [760, -40],
+    [980, -400],
+    [1160, -1100],
+  ],
+];
+
+function highways(b: Builder, roads: RoadLine[]): void {
+  const line = (pts: [number, number][], kind: 'highway' | 'avenue' | 'path' = 'highway') => {
+    addRoad(
+      b,
+      flat(pts.map(([x, z]) => unscaled(x, z)), 0.09),
+      { width: (kind === 'path' ? 5 : kind === 'avenue' ? 16 : 46) / S, kind, map: roads, sidewalk: kind === 'avenue', multiLane: kind === 'highway' },
+    );
+  };
+  line(FREEWAYS[0]);
   line([
     [200, -291],
     [470, -40],
@@ -346,16 +377,8 @@ function highways(b: Builder, roads: RoadLine[]): void {
     [560, 40],
     [700, 160],
   ], 'avenue');
-  line([
-    [400, -700],
-    [360, -1000],
-    [340, -1400],
-  ]);
-  line([
-    [760, -40],
-    [980, -400],
-    [1160, -1100],
-  ]);
+  line(FREEWAYS[1]);
+  line(FREEWAYS[2]);
   line([
     [-200, -640],
     [-480, -800],
@@ -367,36 +390,180 @@ function highways(b: Builder, roads: RoadLine[]): void {
   ], 'path');
 }
 
+function smooth(a: number, b: number, x: number): number {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+}
+
+/** One disc of ground. Near campus it matches the grass; far out it rises into hills and fades to the sky. */
+function addHorizonGround(b: Builder): void {
+  const rings = 28;
+  const segs = 64;
+  const maxR = 3200;
+  const positions: number[] = [];
+  const colors: number[] = [];
+  const stride = segs + 1;
+  for (let i = 0; i <= rings; i++) {
+    const r = (i / rings) * maxR;
+    const fade = smooth(1600, 3000, r);
+    const hillAmp = smooth(1000, 1700, r) * (1 - smooth(2100, 2800, r));
+    for (let j = 0; j <= segs; j++) {
+      const a = (j / segs) * Math.PI * 2;
+      const hill = hillAmp * 16 * Math.sin(a * 3 + i * 0.6);
+      const y = -0.04 + hill;
+      positions.push((Math.cos(a) * r) / S, y, (Math.sin(a) * r) / S);
+      const c = GRASS.clone().lerp(HORIZON, fade);
+      colors.push(c.r, c.g, c.b);
+    }
+  }
+  const indices: number[] = [];
+  for (let i = 0; i < rings; i++) {
+    for (let j = 0; j < segs; j++) {
+      const a = i * stride + j;
+      const d = a + stride;
+      indices.push(a, a + 1, d, d, a + 1, d + 1);
+    }
+  }
+  const geo = new BufferGeometry();
+  geo.setAttribute('position', new Float32BufferAttribute(positions, 3));
+  geo.setAttribute('color', new Float32BufferAttribute(colors, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  const mesh = new Mesh(geo, new MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, side: DoubleSide }));
+  mesh.receiveShadow = true;
+  mesh.frustumCulled = false;
+  b.core.add(mesh);
+}
+
+function stamp(mesh: InstancedMesh, i: number, x: number, y: number, z: number, w: number, h: number, d: number, yaw = 0, color?: Color): void {
+  const p = unscaled(x, z);
+  const m = new Matrix4();
+  m.compose(new Vector3(p.x, y, p.z), new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), yaw), new Vector3(w, h, d));
+  mesh.setMatrixAt(i, m);
+  if (color && mesh.instanceColor) mesh.setColorAt(i, color);
+}
+
+function blocked(x: number, z: number): boolean {
+  if (x > -720 && x < 400 && z > -680 && z < 290 && x < 300) return true;
+  return LANDMARKS.some((lm) => Math.hypot(lm.x - x, lm.z - z) < Math.max(lm.w, lm.d) * 0.65 + 8);
+}
+
+function cityFabric(b: Builder): void {
+  type Cell = { x: number; z: number; w: number; h: number; d: number; yaw: number; color: Color };
+  const blocks: Cell[] = [];
+  const push = (x: number, z: number, w: number, h: number, d: number, yaw: number, color: Color) => {
+    if (blocked(x, z)) return;
+    blocks.push({ x, z, w, h, d, yaw, color });
+  };
+  const brick = new Color('#8d5344');
+  const stone = new Color('#d7d2c8');
+  const glass = new Color('#8aa4b5');
+  const ns = [430, 520, 610, 700, 790, 880, 970];
+  const ew = [-220, -140, -60, 20, 110, 190];
+  for (let ix = 0; ix < ns.length - 1; ix++) {
+    for (let iz = 0; iz < ew.length - 1; iz++) {
+      const x = (ns[ix] + ns[ix + 1]) / 2;
+      const z = (ew[iz] + ew[iz + 1]) / 2;
+      const tall = (ix + iz) % 4 === 0;
+      const h = tall ? 28 + ((ix * 5 + iz * 7) % 40) : 9 + ((ix * 3 + iz) % 10);
+      const color = tall ? glass : (ix + iz) % 2 ? brick : stone;
+      push(x, z, 22, h, 16, 0, color);
+      if ((ix + iz) % 5 === 0) push(x + 8, z - 6, 28, 8, 18, 0, stone);
+    }
+  }
+  for (let x = 40; x <= 520; x += 48) {
+    for (let z = 430; z <= 740; z += 42) {
+      const h = (x + z) % 90 < 30 ? 36 + (x % 24) : 12 + (z % 14);
+      push(x, z, 20, h, 16, 0, h > 30 ? glass : brick);
+    }
+  }
+  for (const route of FREEWAYS) {
+    for (let i = 0; i < route.length - 1; i++) {
+      const [x0, z0] = route[i];
+      const [x1, z1] = route[i + 1];
+      const len = Math.hypot(x1 - x0, z1 - z0);
+      const steps = Math.max(1, Math.floor(len / 48));
+      const yaw = Math.atan2(x1 - x0, z1 - z0);
+      for (let s = 0; s <= steps; s++) {
+        const t = s / steps;
+        const x = x0 + (x1 - x0) * t;
+        const z = z0 + (z1 - z0) * t;
+        const side = s % 2 ? 1 : -1;
+        push(x + Math.cos(yaw) * 34 * side, z - Math.sin(yaw) * 34 * side, 12, 7, 9, yaw, s % 3 ? brick : stone);
+      }
+    }
+  }
+  const mesh = new InstancedMesh(new BoxGeometry(1, 1, 1), new MeshStandardMaterial({ roughness: 0.82, metalness: 0.04 }), blocks.length);
+  mesh.instanceColor = new InstancedBufferAttribute(new Float32Array(blocks.length * 3), 3);
+  blocks.forEach((cell, i) => {
+    stamp(mesh, i, cell.x, cell.h / 2, cell.z, cell.w, cell.h, cell.d, cell.yaw, cell.color);
+  });
+  mesh.instanceColor.needsUpdate = true;
+  mesh.frustumCulled = false;
+  mesh.castShadow = false;
+  mesh.receiveShadow = true;
+  b.core.add(mesh);
+
+  const streets: { x: number; z: number; w: number; d: number }[] = [];
+  for (const x of ns) streets.push({ x, z: -20, w: 9, d: 460 });
+  for (const z of ew) streets.push({ x: 700, z, w: 560, d: 9 });
+  for (const x of [80, 200, 320, 440]) streets.push({ x, z: 580, w: 9, d: 360 });
+  for (const z of [430, 520, 610, 700]) streets.push({ x: 280, z, w: 520, d: 9 });
+  const asphalt = new InstancedMesh(new BoxGeometry(1, 1, 1), new MeshStandardMaterial({ color: 0x3a4048, roughness: 0.94 }), streets.length);
+  streets.forEach((st, i) => stamp(asphalt, i, st.x, 0.05, st.z, st.w, 0.08, st.d));
+  asphalt.frustumCulled = false;
+  asphalt.receiveShadow = true;
+  b.core.add(asphalt);
+
+  const trees: { x: number; z: number; s: number }[] = [];
+  for (const x of ns) for (let z = -220; z <= 190; z += 26) trees.push({ x: x + 6, z, s: 0.9 + (z % 5) * 0.05 });
+  for (let i = 0; i < 64; i++) {
+    const a = (i / 64) * Math.PI * 2;
+    const r = 1250 + (i % 5) * 70;
+    trees.push({ x: Math.cos(a) * r, z: Math.sin(a) * r, s: 1.4 });
+  }
+  const treeMesh = new InstancedMesh(new ConeGeometry(3.2, 11, 6), new MeshStandardMaterial({ color: 0x234628, roughness: 1 }), trees.length);
+  trees.forEach((tr, i) => stamp(treeMesh, i, tr.x, 5.5 * tr.s, tr.z, tr.s, tr.s, tr.s));
+  treeMesh.frustumCulled = false;
+  b.core.add(treeMesh);
+
+  const bars: { x: number; z: number; yaw: number }[] = [];
+  for (const route of FREEWAYS) {
+    for (let i = 0; i < route.length - 1; i++) {
+      const [x0, z0] = route[i];
+      const [x1, z1] = route[i + 1];
+      const len = Math.hypot(x1 - x0, z1 - z0);
+      const steps = Math.max(1, Math.floor(len / 18));
+      const yaw = Math.atan2(x1 - x0, z1 - z0);
+      for (let s = 0; s < steps; s++) {
+        const t = s / steps;
+        const x = x0 + (x1 - x0) * t;
+        const z = z0 + (z1 - z0) * t;
+        bars.push({ x, z, yaw });
+      }
+    }
+  }
+  const barrier = new InstancedMesh(new BoxGeometry(1, 1, 1), new MeshStandardMaterial({ color: 0xc5c8ce, roughness: 0.7 }), bars.length * 2);
+  bars.forEach((bar, i) => {
+    const ox = Math.cos(bar.yaw) * 24;
+    const oz = -Math.sin(bar.yaw) * 24;
+    stamp(barrier, i * 2, bar.x + ox, 0.45, bar.z + oz, 0.5, 0.9, 16, bar.yaw);
+    stamp(barrier, i * 2 + 1, bar.x - ox, 0.45, bar.z - oz, 0.5, 0.9, 16, bar.yaw);
+  });
+  barrier.frustumCulled = false;
+  b.core.add(barrier);
+}
+
 /** Compact Metro Atlanta and the immediate GT edge. Campus geometry is left alone. */
 export function buildAtlantaRegion(b: Builder, roads: RoadLine[], plots: Plot[], markers: Marker[]): void {
-  const pad = new InstancedMesh(new BoxGeometry(4600, 0.08, 4600), new MeshStandardMaterial({ color: 0x3f6a3a, roughness: 0.95 }), 1);
-  pad.position.y = -0.06;
-  pad.frustumCulled = false;
-  pad.receiveShadow = true;
-  b.root.add(pad);
-
-  for (const [x, z, rw, rh] of [
-    [620, -420, 160, 6],
-    [80, 360, 140, 5],
-    [-980, -240, 150, 7],
-    [40, -860, 130, 5],
-    [1400, -600, 180, 8],
-  ] as const) {
-    const p = unscaled(x, z);
-    b.cyl(true, 'grass', rw / S, rw / S, rh, p.x, rh / 2, p.z, {}, 14);
-  }
+  addHorizonGround(b);
+  cityFabric(b);
 
   connector(b);
   traffic(b);
   railAndTrain(b);
   homePark(b);
   for (const lm of LANDMARKS) drawLandmark(b, lm);
-
-  filler(b, 760, -90, 7, 48);
-  filler(b, 360, 560, 6, 40);
-  filler(b, 380, -1320, 5, 70);
-  filler(b, -520, -860, 4, 36);
-  filler(b, 1180, -1120, 4, 16);
 
   box(b, 'asphalt', 80, 1360, 420, 28, 0.08, 0.05);
   box(b, 'lineWhite', 80, 1360, 400, 0.4, 0.03, 0.1);
@@ -427,6 +594,7 @@ export function buildAtlantaRegion(b: Builder, roads: RoadLine[], plots: Plot[],
     plots.push({ x: p.x, z: p.z, w: lm.w / S, d: lm.d / S, kind: lm.kind === 'park' || lm.kind === 'quarry' ? 'field' : 'building' });
   }
   for (const [label, x, z] of [
+    ['Georgia Tech', -40, -160],
     ['Midtown', 800, -100],
     ['Downtown', 320, 560],
     ['West Midtown', -900, -200],

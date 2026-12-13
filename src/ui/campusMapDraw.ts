@@ -19,6 +19,16 @@ const SUBTLE = new Set([
   'Armstrong',
 ]);
 
+const DISTRICTS = new Set([
+  'Georgia Tech',
+  'Midtown',
+  'Downtown',
+  'West Midtown',
+  'Buckhead',
+  'Duluth',
+  'Hartsfield-Jackson ATL',
+]);
+
 const OFF_CAMPUS = new Set([
   'H Mart Duluth',
   'Peachtree Spire',
@@ -130,11 +140,18 @@ export function drawCampusScene(
       ctx.fillText(text, sx, sy - 4);
     };
     const markers = state.markers.filter((marker) => FEATURE_ATLANTA_REGION || FEATURE_EXPANDED_WORLD || !OFF_CAMPUS.has(marker.label));
+    const zoomedIn = view.range < 860;
     for (const marker of markers) {
-      if (!marker.priority) continue;
+      if (!DISTRICTS.has(marker.label)) continue;
+      labelOf(marker.x, marker.z, marker.label, opt.circular ? 11 : zoomedIn ? 13 : 16, true);
+    }
+    if (!zoomedIn) {
+      /* District names only while the regional map is zoomed out. */
+    } else for (const marker of markers) {
+      if (DISTRICTS.has(marker.label) || !marker.priority) continue;
       labelOf(marker.x, marker.z, marker.label, opt.circular ? 10 : 12, true);
     }
-    for (const marker of markers) {
+    if (zoomedIn) for (const marker of markers) {
       if (!SUBTLE.has(marker.label)) continue;
       const p = project(marker.x, marker.z);
       ctx.font = `600 ${opt.circular ? 8 : 10}px "Segoe UI", sans-serif`;
@@ -158,12 +175,14 @@ export function drawCampusScene(
       ctx.fillStyle = '#e4d3a8';
       ctx.fillText(marker.label, sx, sy - 4);
     }
-    for (const plot of state.plots) {
-      if (plot.label) labelOf(plot.x, plot.z, plot.label, opt.circular ? 9 : 11, false);
-    }
-    for (const marker of markers) {
-      if (marker.priority || SUBTLE.has(marker.label)) continue;
-      labelOf(marker.x, marker.z, marker.label, opt.circular ? 9 : 11, false);
+    if (zoomedIn) {
+      for (const plot of state.plots) {
+        if (plot.label) labelOf(plot.x, plot.z, plot.label, opt.circular ? 9 : 11, false);
+      }
+      for (const marker of markers) {
+        if (marker.priority || SUBTLE.has(marker.label) || DISTRICTS.has(marker.label)) continue;
+        labelOf(marker.x, marker.z, marker.label, opt.circular ? 9 : 11, false);
+      }
     }
   }
 
