@@ -17,7 +17,7 @@ import { fieldTexture, type MaterialLib } from '../core/Materials';
 import { rng } from '../core/math';
 import { fillCampus } from './campusFill';
 import { compactCampusZone } from './compact';
-import { GT_LANDMARK_NAMES, area2DeckAt, studentCenterAt } from './gtLandmarks';
+import { GT_LANDMARK_NAMES, area2DeckAt, campanileAt, studentCenterAt } from './gtLandmarks';
 import { addCampusPad, addGround, placeJet, placeSign } from './dress';
 import { Builder } from './geom';
 import { plantLine, scatter, type PropKit } from './props';
@@ -104,7 +104,6 @@ export function buildAtlanta(mats: MaterialLib, props: PropKit): ZoneBuild {
   stadium(b, mats);
   apts(b);
   if (FEATURE_EXPANDED_WORLD) {
-    paloma(b);
     techSquare(b);
     spire(b);
     downtown(b);
@@ -151,8 +150,9 @@ export function buildAtlanta(mats: MaterialLib, props: PropKit): ZoneBuild {
   mark(A.crc.x, A.crc.z, 'CRC');
   const student = studentCenterAt();
   const area2 = area2DeckAt();
-  mark(student.x, student.z, 'Student Center');
+  mark(student.x + 8, student.z - 8, 'Student Center');
   mark(area2.x, area2.z, 'Area 2 Deck');
+  mark((A.paloma1.x + A.paloma2.x) / 2, (A.paloma1.z + A.paloma2.z) / 2, 'Paloma West Midtown');
   plots.push({ x: student.x, z: student.z, w: 58, d: 36, kind: 'building', label: 'Student Center' });
   plots.push({ x: area2.x, z: area2.z, w: 36, d: 24, kind: 'building', label: 'Area 2 Deck' });
   for (const marker of markers) {
@@ -283,20 +283,14 @@ function fillOutside(b: Builder, lines: { x: number; z: number }[][]): void {
 /** Outer silhouette: 10th, Techwood, North Ave, the Northside curve. No Means St / TEP lobe. */
 function campusRing(): { x: number; z: number }[] {
   const ring: [number, number][] = [
-    [33.7817, -84.4074],
-    [33.7817, -84.398],
-    [33.7817, -84.38815],
-    [33.776, -84.38815],
-    [33.77085, -84.3883],
-    [33.77085, -84.3933],
-    [33.76905, -84.39055],
-    [33.76905, -84.39255],
-    [33.77085, -84.3939],
-    [33.77085, -84.4087],
-    [33.7736, -84.40915],
-    [33.7764, -84.40905],
-    [33.779, -84.40855],
-    [33.7806, -84.40795],
+    [33.7823, -84.4084],
+    [33.7823, -84.3904],
+    [33.7692, -84.3904],
+    [33.7692, -84.3985],
+    [33.7698, -84.4048],
+    [33.7728, -84.4084],
+    [33.7762, -84.4086],
+    [33.7798, -84.4086],
   ];
   return ring.map(([lat, lng]) => ll(lat, lng));
 }
@@ -753,6 +747,29 @@ function apts(b: Builder): void {
   });
 }
 
+function palomaWest(b: Builder): void {
+  const a = A.paloma1;
+  const c = A.paloma2;
+  const midX = (a.x + c.x) / 2;
+  const midZ = (a.z + c.z) / 2;
+  b.box(true, 'concrete', 22, 0.16, 16, midX, 0.1, midZ);
+  b.box(true, 'paver', 8, 0.05, 8, midX, 0.16, midZ);
+  b.box(true, 'brickDark', 16, 18, 28, a.x, 9, a.z, {}, true);
+  b.box(true, 'stucco', 14, 16, 24, c.x, 8, c.z, {}, true);
+  b.box(true, 'pane', 12, 4.2, 0.16, a.x, 2.4, a.z + 14.2);
+  b.box(true, 'pane', 10, 3.6, 0.16, c.x, 2.2, c.z + 12.2);
+  for (const [bx, bz, side] of [
+    [a.x, a.z + 14, 1],
+    [c.x, c.z + 12, 1],
+    [a.x - 8, a.z, -1],
+    [c.x + 7, c.z, 1],
+  ] as const) {
+    for (let f = 1; f <= 4; f++) b.box(true, 'trim', 2.4, 0.16, 1.1, bx, 2.2 + f * 3.1, bz + side * 0.4);
+  }
+  b.box(true, 'gold', 10, 0.2, 0.2, midX, 3.4, midZ + 6);
+  placeSign(b.core, 'PALOMA WEST MIDTOWN', midX, 4.6, midZ + 6.4, 0, 14, 1.2, '#f0d78c', '#1c1e22');
+}
+
 function paloma(b: Builder): void {
   const a = A.paloma1;
   const c = A.paloma2;
@@ -942,18 +959,19 @@ function airport(b: Builder, mats: MaterialLib): void {
 }
 
 function studentCenter(b: Builder, x: number, z: number): void {
+  const camp = campanileAt();
   const charcoal = new MeshStandardMaterial({ color: 0x3a4046, roughness: 0.48, metalness: 0.62 });
   const soffit = new MeshStandardMaterial({ color: 0xffe0ad, emissive: 0xffd18a, emissiveIntensity: 0.55 });
   b.box(true, 'concrete', 58, 0.18, 40, x, 0.12, z + 6);
   b.box(true, 'paver', 40, 0.05, 1.4, x + 2, 0.22, z + 2);
   b.box(true, 'paver', 1.3, 0.05, 26, x - 10, 0.22, z + 8);
   for (let s = 0; s < 4; s++) b.box(true, 'concrete', 16 - s * 1.2, 0.2, 1.3, x + 8, 0.22 + s * 0.18, z + 14 + s * 1.15);
-  b.box(true, 'brickDark', 4.4, 0.32, 4.4, x - 8, 0.28, z + 4);
-  b.box(true, 'brickDark', 3.3, 0.28, 3.3, x - 8, 0.55, z + 4);
-  b.cyl(true, 'steel', 0.95, 1.25, 7, x - 8, 4.1, z + 4, {}, 8, true);
-  b.cyl(true, 'steel', 0.42, 0.9, 11, x - 8, 12.4, z + 4, {}, 8);
-  b.cyl(true, 'steel', 0.08, 0.38, 10, x - 8, 22.2, z + 4, {}, 6);
-  b.cyl(true, 'gold', 0.04, 0.08, 1.6, x - 8, 27.6, z + 4, {}, 6);
+  b.box(true, 'brickDark', 4.4, 0.32, 4.4, camp.x, 0.28, camp.z);
+  b.box(true, 'brickDark', 3.3, 0.28, 3.3, camp.x, 0.55, camp.z);
+  b.cyl(true, 'steel', 0.95, 1.25, 7, camp.x, 4.1, camp.z, {}, 8, true);
+  b.cyl(true, 'steel', 0.42, 0.9, 11, camp.x, 12.4, camp.z, {}, 8);
+  b.cyl(true, 'steel', 0.08, 0.38, 10, camp.x, 22.2, camp.z, {}, 6);
+  b.cyl(true, 'gold', 0.04, 0.08, 1.6, camp.x, 27.6, camp.z, {}, 6);
   b.box(true, 'brick', 34, 11, 16, x + 8, 6.1, z - 8, {}, true);
   b.box(true, 'concrete', 35.2, 0.4, 17.2, x + 8, 11.6, z - 8);
   b.box(true, 'concrete', 34.4, 0.22, 16.4, x + 8, 7.4, z - 8);
@@ -1018,6 +1036,7 @@ function campusDetail(b: Builder): void {
   const sc = studentCenterAt();
   studentCenter(b, sc.x, sc.z);
   area2Deck(b, area2DeckAt().x, area2DeckAt().z);
+  palomaWest(b);
   b.box(true, 'brick', 28, 14, 18, A.skiles.x + 36, 7, A.skiles.z - 8, {}, true);
   b.box(true, 'concrete', 30, 1, 20, A.skiles.x + 36, 14.6, A.skiles.z - 8);
   placeSign(b.core, 'VAN LEER', A.skiles.x + 36, 6, A.skiles.z + 4, 0, 6, 1.1, '#f4efe4', '#6e322c');

@@ -1,3 +1,5 @@
+import { unscaled } from '../world/flags';
+
 /** Tech Tower anchor. +X east, +Y up, −Z north. */
 export const ORIGIN = { lat: 33.7724, lng: -84.3948 };
 export const M_PER_LAT = 111_320;
@@ -37,14 +39,14 @@ export function inCore(x: number, z: number): boolean {
 }
 
 export const A = {
-  techTower: ll(33.77237, -84.394698),
-  bobbyDodd: ll(33.772476, -84.392959),
-  clough: ll(33.7746495, -84.3964166),
-  klaus: ll(33.77762, -84.3962024),
-  library: ll(33.7743977, -84.3957785),
-  crosland: ll(33.7741965, -84.3951645),
-  skiles: ll(33.7736039, -84.3962536),
-  crc: ll(33.7755327, -84.4039597),
+  techTower: unscaled(-12, -13),
+  bobbyDodd: unscaled(98, -14),
+  clough: unscaled(-86, -146),
+  klaus: unscaled(-67, -304),
+  library: unscaled(-46, -123),
+  crosland: unscaled(-21, -117),
+  skiles: unscaled(-77, -77),
+  crc: unscaled(-490, -207),
   naWest: ll(33.7705826, -84.3918352),
   naEast: ll(33.769484, -84.390944),
   naSouth: ll(33.7694354, -84.391545),
