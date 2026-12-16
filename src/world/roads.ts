@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, CatmullRomCurve3, CircleGeometry, Matrix4, Quaternion, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, CatmullRomCurve3, Matrix4, Quaternion, Vector3 } from 'three';
 import { inCore } from '../core/Coordinates';
 import type { MatId } from '../core/Materials';
 import { Builder, compose, makeBox, type ColliderBox } from './geom';
@@ -174,16 +174,7 @@ function buildNetwork(b: Builder, specs: Spec[]): void {
       laySidewalks(b, road, junctions);
     }
   }
-  for (const j of junctions) {
-    const core = inCore(j.x, j.z);
-    const raw = new CircleGeometry(j.r, 32);
-    raw.rotateX(-Math.PI / 2);
-    raw.translate(j.x, 0.032, j.z);
-    const geo = raw.index ? raw.toNonIndexed() : raw;
-    if (geo !== raw) raw.dispose();
-    b.chunks.addGeo(core, 'asphaltPad', geo, j.x, j.z);
-    stampCrosswalks(b, roads, j);
-  }
+  for (const j of junctions) stampCrosswalks(b, roads, j);
 }
 
 function sampleSpline(pts: Pt[], closed: boolean, y: number): Pt[] {
@@ -396,6 +387,7 @@ function laySidewalks(b: Builder, road: Sampled, junctions: Junction[]): void {
 
 function stampCrosswalks(b: Builder, roads: Sampled[], j: Junction): void {
   for (const road of roads) {
+    if (road.spec.kind === 'highway' || road.spec.kind === 'path') continue;
     if (!enters(road, j)) continue;
     for (const at of approachPoints(road, j)) {
       const yaw = Math.atan2(at.tx, at.tz);

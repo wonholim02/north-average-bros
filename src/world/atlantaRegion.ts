@@ -11,6 +11,8 @@ import {
   Matrix4,
   Mesh,
   MeshStandardMaterial,
+  SphereGeometry,
+  ShaderMaterial,
   Quaternion,
   Vector3,
 } from 'three';
@@ -27,6 +29,90 @@ const S = CAMPUS_SCALE;
 const GOLD = '#f0d78c';
 const HORIZON = new Color('#d5e0ea');
 const GRASS = new Color('#3d5a34');
+
+/** Compact metres. Clockwise, city inside. Chattahoochee on the N/W, Yellow and South rivers on the E/S. */
+export const RIVER: [number, number][] = [
+  [1500, -1780],
+  [980, -1700],
+  [420, -1740],
+  [-40, -1660],
+  [-420, -1480],
+  [-820, -1180],
+  [-1240, -720],
+  [-1480, -180],
+  [-1520, 420],
+  [-1360, 980],
+  [-860, 1520],
+  [-160, 1780],
+  [560, 1840],
+  [1180, 1620],
+  [1680, 1040],
+  [1900, 360],
+  [1920, -280],
+  [1760, -900],
+  [1640, -1460],
+  [1500, -1780],
+];
+const RIVER_HALF = 78;
+const LAKE = { x: 1380, z: -1960, r: 260 };
+const CREEK: [number, number][] = [
+  [1200, -360],
+  [760, -460],
+  [280, -640],
+  [-180, -920],
+  [-760, -1220],
+];
+
+function closestBank(pts: [number, number][], x: number, z: number): { d: number; x: number; z: number; nx: number; nz: number } {
+  let best = { d: Infinity, x, z, nx: 0, nz: 1 };
+  for (let i = 0; i < pts.length - 1; i++) {
+    const ax = pts[i][0];
+    const az = pts[i][1];
+    const bx = pts[i + 1][0];
+    const bz = pts[i + 1][1];
+    const dx = bx - ax;
+    const dz = bz - az;
+    const len2 = dx * dx + dz * dz || 1;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / len2));
+    const px = ax + dx * t;
+    const pz = az + dz * t;
+    const dist = Math.hypot(x - px, z - pz);
+    if (dist < best.d) {
+      const len = Math.hypot(dx, dz) || 1;
+      best = { d: dist, x: px, z: pz, nx: dz / len, nz: -dx / len };
+    }
+  }
+  return best;
+}
+
+function insideRing(x: number, z: number): boolean {
+  let c = false;
+  for (let i = 0, j = RIVER.length - 1; i < RIVER.length; j = i++) {
+    const xi = RIVER[i][0];
+    const zi = RIVER[i][1];
+    const xj = RIVER[j][0];
+    const zj = RIVER[j][1];
+    if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / ((zj - zi) || 1e-6) + xi) c = !c;
+  }
+  return c;
+}
+
+/** Pull a play-space point out of the perimeter river or Lake Lanier. */
+export function pullFromRiver(x: number, z: number): { x: number; z: number } | null {
+  const ldx = x - LAKE.x;
+  const ldz = z - LAKE.z;
+  const ld = Math.hypot(ldx, ldz);
+  if (ld < LAKE.r - 4) {
+    const scale = (LAKE.r + 8) / (ld || 1);
+    return { x: LAKE.x + ldx * scale, z: LAKE.z + ldz * scale };
+  }
+  const hit = closestBank(RIVER, x, z);
+  if (!insideRing(x, z) || hit.d < RIVER_HALF) {
+    const dist = RIVER_HALF + 12;
+    return { x: hit.x + hit.nx * dist, z: hit.z + hit.nz * dist };
+  }
+  return null;
+}
 
 type Kind =
   | 'spire'
@@ -227,10 +313,7 @@ function drawLandmark(b: Builder, lm: Lm): void {
     box(b, 'metal', x, z, w, d, h, undefined, true);
     box(b, 'glass', x, z + d / 2, w * 0.4, 0.2, h * 0.5, h * 0.45);
   } else if (lm.kind === 'bridge') {
-    const span = Math.max(lm.d, 80);
-    box(b, 'concrete', x, z, span, lm.w, 0.8, 1.15, true);
-    box(b, 'trim', x, z - lm.w / 2, span, 0.45, 1.15, 1.9);
-    box(b, 'trim', x, z + lm.w / 2, span, 0.45, 1.15, 1.9);
+    /* The crossing is the road graph itself. A separate deck was a floating slab. */
   } else if (lm.kind === 'ferris') {
     const p = unscaled(x, z);
     b.cyl(true, 'metal', 0.35 / S, 0.35 / S, 26, p.x, 14, p.z, {}, 8, true);
@@ -240,25 +323,80 @@ function drawLandmark(b: Builder, lm: Lm): void {
     }
   }
   const face = unscaled(x, z + d / 2 + 1);
-  if (lm.name === 'The Varsity') placeSign(b.core, 'THE VARSITY', face.x, h + 3, face.z, 0, 22, 4, '#ffffff', '#c8102e', true);
+  if (lm.name === 'The Varsity') {
+    placeSign(b.core, 'THE VARSITY', face.x, h + 3, face.z, 0, 22, 4, '#ffffff', '#c8102e', true);
+    placeSign(b.core, "WHAT'LL YA HAVE", face.x, h + 7.4, face.z, 0, 18, 2.1, '#c8102e', '#ffffff', true);
+  }
   if (lm.name === 'World of Coca-Cola' || lm.name === 'Coca-Cola HQ') placeSign(b.core, 'Coca-Cola', face.x, h + 2, face.z, 0, 18, 3.2, '#ffffff', '#e10600', true);
   if (lm.name === 'H Mart Duluth') placeSign(b.core, 'H MART', face.x, h + 2.4, face.z, 0, 16, 3, '#ffffff', '#e10600', true);
   if (lm.name === 'Life4Cut') placeSign(b.core, '인생네컷', face.x, h + 2, face.z, 0, 12, 2.4, '#ff4f93', '#fff6fb', true);
   if (lm.name === 'Fox Theatre') placeSign(b.core, 'FOX', face.x, h * 0.7, face.z, 0, 10, 3, '#1a1208', '#e6c15a', true);
 }
 
-function connector(b: Builder): void {
-  const x = 348;
-  const z0 = -760;
-  const z1 = 520;
-  const width = 86;
-  const mid = (z0 + z1) / 2;
-  const len = z1 - z0;
-  box(b, 'concrete', x, mid, width + 8, len, 0.35, -2.35);
-  box(b, 'asphalt', x, mid, width, len, 0.12, -2.1);
-  box(b, 'lineYellow', x, mid, 0.28, len, 0.04, -2.0);
-  box(b, 'concrete', x - width / 2 - 1.2, mid, 2.2, len, 2.6, -0.85, true);
-  box(b, 'concrete', x + width / 2 + 1.2, mid, 2.2, len, 2.6, -0.85, true);
+/** Signature crowns, domes, and signs layered on the massing so each landmark reads from the street. */
+function flourish(b: Builder, lm: Lm): void {
+  const { x, z, w, d, h, name } = lm;
+  const q = unscaled(x, z);
+  if (name === 'Bank of America Plaza') {
+    for (let i = 0; i < 6; i++) box(b, 'gold', x, z, 9 - i * 1.15, 9 - i * 1.15, 3.6, h * 0.82 + i * 5.4);
+    box(b, 'gold', x, z, 1.4, 1.4, 16, h + 8);
+  } else if (name === 'One Atlantic Center' || name === 'Sovereign') {
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        box(b, 'roof', x + sx * w * 0.3, z + sz * d * 0.3, 3.4, 3.4, h * 0.18, h * 0.72);
+        box(b, 'gold', x + sx * w * 0.3, z + sz * d * 0.3, 1.1, 1.1, h * 0.08, h * 0.86);
+      }
+    }
+  } else if (name === '1180 Peachtree') {
+    box(b, 'glass', x + 6, z - 2, w * 0.42, d * 0.55, h * 0.62, h * 0.38);
+    box(b, 'metal', x, z, 1.3, 1.3, h * 0.22, h * 0.96);
+    box(b, 'gold', x, z, 2.4, 2.4, 1.2, h * 1.08);
+  } else if (name === 'Promenade II') {
+    b.cyl(true, 'glass', (w * 0.46) / S, 0.8 / S, h * 0.18, q.x, h * 0.96, q.z, {}, 4);
+  } else if (name === 'Westin Peachtree Plaza') {
+    b.cyl(true, 'metal', (w * 0.62) / S, (w * 0.62) / S, 2.4, q.x, h * 0.97, q.z, {}, 20);
+    b.cyl(true, 'glass', (w * 0.32) / S, (w * 0.32) / S, 7, q.x, h + 4.2, q.z, {}, 16);
+  } else if (name === 'Truist Plaza') {
+    for (let i = 0; i < 5; i++) {
+      box(b, 'metal', x, z, w * (0.62 - i * 0.1), 1.4, 2.2, h * 0.86 + i * 3.6);
+      box(b, 'metal', x, z, 1.4, d * (0.62 - i * 0.1), 2.2, h * 0.86 + i * 3.6);
+    }
+  } else if (name === 'Mercedes-Benz Stadium') {
+    b.cyl(true, 'gold', 14 / S, 14 / S, 0.7, q.x, 17.2, q.z, {}, 18);
+  } else if (name === 'Fox Theatre') {
+    b.cyl(true, 'gold', 5.2 / S, 6.4 / S, 8, q.x - 7, h + 3, q.z, {}, 12);
+    b.cyl(true, 'gold', 3.4 / S, 4.2 / S, 6, q.x + 7, h + 2, q.z + 2, {}, 12);
+    b.cyl(true, 'brick', 0.8 / S, 1.05 / S, h + 10, q.x - 12, (h + 10) / 2, q.z, {}, 6, true);
+    b.cyl(true, 'brick', 0.7 / S, 0.9 / S, h + 7, q.x + 12, (h + 7) / 2, q.z, {}, 6, true);
+  } else if (name === 'Ponce City Market') {
+    b.cyl(true, 'metal', 2.4 / S, 2.4 / S, 9, q.x + 10, h + 4.5, q.z - 4, {}, 8);
+    b.cyl(true, 'brickDark', 3.2 / S, 3.2 / S, 1.2, q.x + 10, h + 9.2, q.z - 4, {}, 8);
+    placeSign(b.core, 'PONCE', q.x, h + 3.2, q.z + d / S / 2, 0, 16, 2.6, '#f4efe4', '#6e322c', true);
+  } else if (name === 'Georgia Aquarium') {
+    for (let i = 0; i < 5; i++) box(b, 'water', x - 16 + i * 8, z, 12, d * 0.72, 2.4, h * 0.72 + Math.sin(i * 1.3) * 2.4);
+  } else if (name === 'World of Coca-Cola' || name === 'Coca-Cola HQ') {
+    b.cyl(true, 'brick', 2.4 / S, 3.6 / S, 11, q.x + 4, h + 5, q.z, {}, 10);
+    b.cyl(true, 'brickDark', 1.1 / S, 1.1 / S, 3.2, q.x + 4, h + 12, q.z, {}, 8);
+  } else if (name === 'Georgia State Capitol') {
+    for (let i = -4; i <= 4; i++) box(b, 'stone', x + i * 3.1, z + d * 0.38, 1.15, 1.15, h * 0.62, h * 0.34);
+  } else if (name === 'High Museum') {
+    for (const [sx, extra] of [[-10, 2], [0, 6], [10, 0]] as const) box(b, 'stone', x + sx, z, 8, d * 0.75, h + extra + 3, (h + extra + 3) / 2);
+  } else if (name === 'Lenox Square' || name === 'Phipps Plaza' || name === 'Gwinnett Place') {
+    box(b, 'glass', x, z, w * 0.28, d * 0.42, h + 6, (h + 6) / 2);
+    box(b, 'trim', x, z, w + 2, d + 2, 0.5, h + 0.4);
+  } else if (name === 'ATL Domestic Terminal') {
+    box(b, 'glass', x, z, w * 0.42, 18, h + 4, (h + 4) / 2);
+    box(b, 'metal', x, z + 6, w * 0.92, 26, 0.7, h + 1.4);
+  } else if (name === 'SkyView') {
+    b.cyl(true, 'metal', 16 / S, 16 / S, 0.45, q.x, 27, q.z, { rx: Math.PI / 2 }, 18);
+    b.cyl(true, 'gold', 1.2 / S, 1.6 / S, 4, q.x, 2, q.z, {}, 8, true);
+  } else if (name === 'State Farm Arena' || name === 'Gas South Arena') {
+    b.cyl(true, 'glass', (w * 0.22) / S, (w * 0.22) / S, 4, q.x, h + 3, q.z, {}, 12);
+  }
+}
+
+function connector(_b: Builder): void {
+  /* The Downtown Connector is a real highway in the road graph, not a sunken slab. */
 }
 
 function traffic(b: Builder): void {
@@ -278,7 +416,7 @@ function traffic(b: Builder): void {
       if (car.z > 480) car.z = -740;
       if (car.z < -740) car.z = 480;
       pose.makeRotationY(car.v > 0 ? 0 : Math.PI);
-      pose.setPosition(car.x, -1.35, car.z);
+      pose.setPosition(car.x, 0.7, car.z);
       mesh.setMatrixAt(i, pose);
     });
     mesh.instanceMatrix.needsUpdate = true;
@@ -337,57 +475,61 @@ function canopy(b: Builder, pts: [number, number, 'oak' | 'pine'][]): void {
 }
 
 const FREEWAYS: [number, number][][] = [
-  [
-    [348, -900],
-    [348, -200],
-    [360, 200],
-    [200, 700],
-    [120, 1200],
-  ],
-  [
-    [400, -700],
-    [360, -1000],
-    [340, -1400],
-  ],
-  [
-    [760, -40],
-    [980, -400],
-    [1160, -1100],
-  ],
+  [[348, -900], [348, -591], [348, -291], [348, 71], [348, 520], [200, 900], [120, 1280]],
+  [[153, -591], [348, -591], [400, -700], [360, -1100], [300, -1280], [430, -1330]],
+  [[348, -900], [400, -700]],
+];
+
+/** Shared compact nodes. Every endpoint is also a point on another road. */
+const NET: [number, number][][] = [
+  [[348, -900], [348, -591], [348, -291], [348, 71], [348, 520], [200, 900], [120, 1280]],
+  [[120, 1280], [80, 1360], [200, 1360], [200, 900]],
+  [[145, -291], [348, -291], [560, -80], [700, -80], [980, -60], [1160, -1100]],
+  [[147, 71], [348, 71], [560, 40], [700, 160], [820, 250]],
+  [[153, -591], [348, -591], [400, -700], [360, -1100], [300, -1280], [430, -1330], [800, -1400], [1160, -1100]],
+  [[348, -900], [400, -700]],
+  [[-655, -225], [-480, -820], [-200, -1000], [360, -1100]],
+  [[820, 250], [900, 320], [860, 460], [700, 160]],
+  [[430, -240], [430, 180]],
+  [[560, -240], [560, 180]],
+  [[700, -240], [700, 180]],
+  [[840, -240], [840, 180]],
+  [[930, -240], [930, 180]],
+  [[430, -240], [930, -240]],
+  [[430, -80], [560, -80]],
+  [[700, -80], [930, -80]],
+  [[430, 40], [930, 40]],
+  [[430, 180], [930, 180]],
+  [[80, 430], [440, 430]],
+  [[80, 520], [200, 520]],
+  [[348, 520], [440, 520]],
+  [[80, 610], [440, 610]],
+  [[80, 700], [440, 700]],
+  [[80, 430], [80, 700]],
+  [[200, 430], [200, 900]],
+  [[320, 430], [320, 700]],
+  [[440, 430], [440, 700]],
+  [[200, 520], [348, 520]],
 ];
 
 function highways(b: Builder, roads: RoadLine[]): void {
-  const line = (pts: [number, number][], kind: 'highway' | 'avenue' | 'path' = 'highway') => {
+  const line = (pts: [number, number][], kind: 'highway' | 'avenue' | 'path') => {
     addRoad(
       b,
       flat(pts.map(([x, z]) => unscaled(x, z)), 0.09),
-      { width: (kind === 'path' ? 5 : kind === 'avenue' ? 16 : 46) / S, kind, map: roads, sidewalk: kind === 'avenue', multiLane: kind === 'highway' },
+      {
+        width: (kind === 'path' ? 4 : kind === 'avenue' ? 12 : 22) / S,
+        kind,
+        map: roads,
+        sidewalk: kind === 'avenue',
+        multiLane: kind === 'highway',
+      },
     );
   };
-  line(FREEWAYS[0]);
-  line([
-    [200, -291],
-    [470, -40],
-    [700, -80],
-    [980, -60],
-  ], 'avenue');
-  line([
-    [160, 71],
-    [348, 71],
-    [560, 40],
-    [700, 160],
-  ], 'avenue');
-  line(FREEWAYS[1]);
-  line(FREEWAYS[2]);
-  line([
-    [-200, -640],
-    [-480, -800],
-  ], 'avenue');
-  line([
-    [860, 180],
-    [900, 320],
-    [860, 460],
-  ], 'path');
+  const kinds: ('highway' | 'avenue' | 'path')[] = [
+    'highway', 'avenue', 'avenue', 'avenue', 'highway', 'highway', 'avenue', 'path',
+  ];
+  NET.forEach((pts, i) => line(pts, kinds[i] ?? 'avenue'));
 }
 
 function smooth(a: number, b: number, x: number): number {
@@ -405,14 +547,14 @@ function addHorizonGround(b: Builder): void {
   const stride = segs + 1;
   for (let i = 0; i <= rings; i++) {
     const r = (i / rings) * maxR;
-    const fade = smooth(1600, 3000, r);
-    const hillAmp = smooth(1000, 1700, r) * (1 - smooth(2100, 2800, r));
+    const fade = smooth(2300, 3150, r);
+    const hillAmp = smooth(1100, 1600, r) * (1 - smooth(1900, 2400, r));
     for (let j = 0; j <= segs; j++) {
       const a = (j / segs) * Math.PI * 2;
-      const hill = hillAmp * 16 * Math.sin(a * 3 + i * 0.6);
+      const hill = hillAmp * 4.5 * Math.sin(a * 3 + i * 0.6);
       const y = -0.04 + hill;
       positions.push((Math.cos(a) * r) / S, y, (Math.sin(a) * r) / S);
-      const c = GRASS.clone().lerp(HORIZON, fade);
+      const c = GRASS.clone().lerp(HORIZON, fade * 0.28);
       colors.push(c.r, c.g, c.b);
     }
   }
@@ -432,6 +574,8 @@ function addHorizonGround(b: Builder): void {
   const mesh = new Mesh(geo, new MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, side: DoubleSide }));
   mesh.receiveShadow = true;
   mesh.frustumCulled = false;
+  mesh.matrixAutoUpdate = false;
+  mesh.updateMatrix();
   b.core.add(mesh);
 }
 
@@ -443,9 +587,111 @@ function stamp(mesh: InstancedMesh, i: number, x: number, y: number, z: number, 
   if (color && mesh.instanceColor) mesh.setColorAt(i, color);
 }
 
+function inWater(x: number, z: number): boolean {
+  if (Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r + 20) return true;
+  return closestBank(RIVER, x, z).d < RIVER_HALF + 18;
+}
+
 function blocked(x: number, z: number): boolean {
   if (x > -720 && x < 400 && z > -680 && z < 290 && x < 300) return true;
+  if (inWater(x, z)) return true;
   return LANDMARKS.some((lm) => Math.hypot(lm.x - x, lm.z - z) < Math.max(lm.w, lm.d) * 0.65 + 8);
+}
+
+function appendRibbon(pos: number[], uv: number[], idx: number[], pts: [number, number][], half: number): void {
+  const base = pos.length / 3;
+  let dist = 0;
+  const cols = 4;
+  for (let i = 0; i < pts.length; i++) {
+    const prev = pts[Math.max(0, i - 1)];
+    const next = pts[Math.min(pts.length - 1, i + 1)];
+    const dx = next[0] - prev[0];
+    const dz = next[1] - prev[1];
+    const len = Math.hypot(dx, dz) || 1;
+    const nx = dz / len;
+    const nz = -dx / len;
+    if (i > 0) dist += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    const offsets = [-1, -0.62, 0.62, 1];
+    offsets.forEach((side, k) => {
+      const bank = Math.abs(side) > 0.8;
+      pos.push((pts[i][0] + nx * half * side) / S, bank ? 0.9 : 0.35, (pts[i][1] + nz * half * side) / S);
+      uv.push(dist / 36, k / (cols - 1));
+    });
+    if (i === 0) continue;
+    const row = base + i * cols;
+    const prevRow = row - cols;
+    for (let k = 0; k < cols - 1; k++) {
+      idx.push(prevRow + k, row + k, prevRow + k + 1, row + k, row + k + 1, prevRow + k + 1);
+    }
+  }
+}
+
+function waterMaterial(): ShaderMaterial {
+  return new ShaderMaterial({
+    transparent: true,
+    side: DoubleSide,
+    depthWrite: true,
+    uniforms: { time: { value: 0 } },
+    vertexShader: `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        vec3 p = position;
+        float bank = smoothstep(0.18, 0.42, abs(uv.y - 0.5));
+        p.y += sin(position.x * 0.045 + position.z * 0.03) * (1.0 - bank) * 0.18;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform float time;
+      varying vec2 vUv;
+      void main() {
+        float flow = sin(vUv.x * 28.0 - time * 1.6) * 0.5 + 0.5;
+        float across = abs(vUv.y - 0.5);
+        float foam = smoothstep(0.28, 0.46, across);
+        vec3 deep = vec3(0.05, 0.28, 0.34);
+        vec3 mid = vec3(0.16, 0.52, 0.5);
+        vec3 col = mix(deep, mid, flow * 0.55);
+        col = mix(col, vec3(0.78, 0.86, 0.78), foam);
+        float alpha = mix(0.9, 1.0, foam);
+        gl_FragColor = vec4(col, alpha);
+      }
+    `,
+  });
+}
+
+function buildWater(b: Builder): ShaderMaterial {
+  const pos: number[] = [];
+  const uv: number[] = [];
+  const idx: number[] = [];
+  appendRibbon(pos, uv, idx, RIVER, RIVER_HALF);
+  appendRibbon(pos, uv, idx, CREEK, 22);
+  const lakeBase = pos.length / 3;
+  const lakeSegs = 28;
+  pos.push(LAKE.x / S, 0.35, LAKE.z / S);
+  uv.push(0, 0.5);
+  for (let i = 0; i <= lakeSegs; i++) {
+    const a = (i / lakeSegs) * Math.PI * 2;
+    pos.push((LAKE.x + Math.cos(a) * LAKE.r) / S, 0.55, (LAKE.z + Math.sin(a) * LAKE.r) / S);
+    uv.push(i / 4, i % 2 === 0 ? 0.08 : 0.92);
+  }
+  for (let i = 0; i < lakeSegs; i++) idx.push(lakeBase, lakeBase + 1 + i, lakeBase + 2 + i);
+  const geo = new BufferGeometry();
+  geo.setAttribute('position', new Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new Float32BufferAttribute(uv, 2));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  const mat = waterMaterial();
+  const mesh = new Mesh(geo, mat);
+  mesh.frustumCulled = false;
+  mesh.receiveShadow = true;
+  mesh.matrixAutoUpdate = false;
+  mesh.updateMatrix();
+  b.core.add(mesh);
+  b.tickers.push((dt) => {
+    mat.uniforms.time.value += dt;
+  });
+  return mat;
 }
 
 function cityFabric(b: Builder): void {
@@ -458,8 +704,8 @@ function cityFabric(b: Builder): void {
   const brick = new Color('#8d5344');
   const stone = new Color('#d7d2c8');
   const glass = new Color('#8aa4b5');
-  const ns = [430, 520, 610, 700, 790, 880, 970];
-  const ew = [-220, -140, -60, 20, 110, 190];
+  const ns = [430, 500, 570, 640, 710, 780, 850, 930];
+  const ew = [-240, -170, -100, -30, 40, 110, 180];
   for (let ix = 0; ix < ns.length - 1; ix++) {
     for (let iz = 0; iz < ew.length - 1; iz++) {
       const x = (ns[ix] + ns[ix + 1]) / 2;
@@ -477,23 +723,7 @@ function cityFabric(b: Builder): void {
       push(x, z, 20, h, 16, 0, h > 30 ? glass : brick);
     }
   }
-  for (const route of FREEWAYS) {
-    for (let i = 0; i < route.length - 1; i++) {
-      const [x0, z0] = route[i];
-      const [x1, z1] = route[i + 1];
-      const len = Math.hypot(x1 - x0, z1 - z0);
-      const steps = Math.max(1, Math.floor(len / 48));
-      const yaw = Math.atan2(x1 - x0, z1 - z0);
-      for (let s = 0; s <= steps; s++) {
-        const t = s / steps;
-        const x = x0 + (x1 - x0) * t;
-        const z = z0 + (z1 - z0) * t;
-        const side = s % 2 ? 1 : -1;
-        push(x + Math.cos(yaw) * 34 * side, z - Math.sin(yaw) * 34 * side, 12, 7, 9, yaw, s % 3 ? brick : stone);
-      }
-    }
-  }
-  const mesh = new InstancedMesh(new BoxGeometry(1, 1, 1), new MeshStandardMaterial({ roughness: 0.82, metalness: 0.04 }), blocks.length);
+  const mesh = new InstancedMesh(new BoxGeometry(1, 1, 1), new MeshStandardMaterial({ roughness: 0.82, metalness: 0.04 }), Math.max(1, blocks.length));
   mesh.instanceColor = new InstancedBufferAttribute(new Float32Array(blocks.length * 3), 3);
   blocks.forEach((cell, i) => {
     stamp(mesh, i, cell.x, cell.h / 2, cell.z, cell.w, cell.h, cell.d, cell.yaw, cell.color);
@@ -504,24 +734,8 @@ function cityFabric(b: Builder): void {
   mesh.receiveShadow = true;
   b.core.add(mesh);
 
-  const streets: { x: number; z: number; w: number; d: number }[] = [];
-  for (const x of ns) streets.push({ x, z: -20, w: 9, d: 460 });
-  for (const z of ew) streets.push({ x: 700, z, w: 560, d: 9 });
-  for (const x of [80, 200, 320, 440]) streets.push({ x, z: 580, w: 9, d: 360 });
-  for (const z of [430, 520, 610, 700]) streets.push({ x: 280, z, w: 520, d: 9 });
-  const asphalt = new InstancedMesh(new BoxGeometry(1, 1, 1), new MeshStandardMaterial({ color: 0x3a4048, roughness: 0.94 }), streets.length);
-  streets.forEach((st, i) => stamp(asphalt, i, st.x, 0.05, st.z, st.w, 0.08, st.d));
-  asphalt.frustumCulled = false;
-  asphalt.receiveShadow = true;
-  b.core.add(asphalt);
-
   const trees: { x: number; z: number; s: number }[] = [];
-  for (const x of ns) for (let z = -220; z <= 190; z += 26) trees.push({ x: x + 6, z, s: 0.9 + (z % 5) * 0.05 });
-  for (let i = 0; i < 64; i++) {
-    const a = (i / 64) * Math.PI * 2;
-    const r = 1250 + (i % 5) * 70;
-    trees.push({ x: Math.cos(a) * r, z: Math.sin(a) * r, s: 1.4 });
-  }
+  for (const x of [448, 580, 720, 860]) for (let z = -210; z <= 160; z += 28) trees.push({ x, z, s: 0.85 });
   const treeMesh = new InstancedMesh(new ConeGeometry(3.2, 11, 6), new MeshStandardMaterial({ color: 0x234628, roughness: 1 }), trees.length);
   trees.forEach((tr, i) => stamp(treeMesh, i, tr.x, 5.5 * tr.s, tr.z, tr.s, tr.s, tr.s));
   treeMesh.frustumCulled = false;
@@ -606,14 +820,4 @@ export function buildAtlantaRegion(b: Builder, roads: RoadLine[], plots: Plot[],
     markers.push({ x: p.x, z: p.z, label, color: GOLD, priority: true });
   }
 
-  const fence = 1680;
-  for (const [x, z, w, d] of [
-    [0, fence, fence * 2, 12],
-    [0, -fence, fence * 2, 12],
-    [fence, 0, 12, fence * 2],
-    [-fence, 0, 12, fence * 2],
-  ] as const) {
-    const p = unscaled(x, z);
-    b.colliders.push({ x: p.x, y: 6, z: p.z, hx: (w / S) / 2, hy: 6, hz: (d / S) / 2, rx: 0, ry: 0, rz: 0 });
-  }
 }

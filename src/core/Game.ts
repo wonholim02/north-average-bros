@@ -30,6 +30,7 @@ import { CampusActivities } from '../gameplay/campusActivities';
 import { scaleCampusInterior } from '../world/compact';
 import { buildAtlanta } from '../world/atlanta';
 import { buildCalifornia } from '../world/california';
+import { lastRoadAudit } from '../world/atlanta';
 import { FEATURE_ATLANTA_REGION, FEATURE_BAY_AREA, FEATURE_EXPANDED_WORLD } from '../world/flags';
 import { createProps } from '../world/props';
 import { PhotorealisticTilesLayer } from '../world/PhotorealisticTilesLayer';
@@ -796,6 +797,7 @@ export class Game {
         dist: this.dist,
       }),
       stats: () => ({ calls: this.renderer.info.render.calls, triangles: this.renderer.info.render.triangles }),
+      audit: () => lastRoadAudit,
       doors: () => this.interiors.map((item) => ({ id: item.room.id, name: item.room.name, zone: item.room.zone, door: item.room.door, inside: item.room.inside })),
       pads: () => this.zones.flatMap((zone) => zone.build.gates.map((gate) => ({ ...gate, zone: zone.build.id }))),
       markers: () => this.zones.flatMap((zone) => zone.build.markers.map((marker) => ({ ...marker, zone: zone.build.id }))),

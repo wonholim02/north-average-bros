@@ -24,10 +24,13 @@ import { plantLine, scatter, type PropKit } from './props';
 import { addRoad, bridgeEW, closestX, flat, flushRoads } from './roads';
 import type { Marker, Plot, RoadLine, ZoneBuild } from './types';
 import { buildAtlantaRegion } from './atlantaRegion';
+import { auditWorld, type RoadAudit } from './roadAudit';
 import { FEATURE_ATLANTA_REGION, FEATURE_EXPANDED_WORLD } from './flags';
 
 const GOLD = '#f0d78c';
 const NAVY = '#003057';
+
+export let lastRoadAudit: RoadAudit | null = null;
 
 export function buildAtlanta(mats: MaterialLib, props: PropKit): ZoneBuild {
   const b = new Builder(true);
@@ -68,7 +71,6 @@ export function buildAtlanta(mats: MaterialLib, props: PropKit): ZoneBuild {
   if (!FEATURE_EXPANDED_WORLD) {
     const ring = campusRing();
     addCampusPad(b.core, ring, mats.grass);
-    campusFence(b, ring);
   }
   if (FEATURE_EXPANDED_WORLD) addRoad(b, flat(hwy, 0.07), { width: 28, kind: 'highway', map: roads });
   if (FEATURE_EXPANDED_WORLD) {
@@ -233,6 +235,7 @@ export function buildAtlanta(mats: MaterialLib, props: PropKit): ZoneBuild {
     sun: 0xfff3dd,
   };
   compactCampusZone(zone);
+  lastRoadAudit = auditWorld(zone.roads, zone.plots);
   return zone;
 }
 
