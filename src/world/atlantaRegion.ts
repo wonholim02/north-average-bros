@@ -322,6 +322,7 @@ function drawLandmark(b: Builder, lm: Lm): void {
       box(b, i % 2 ? 'gold' : 'brick', x + Math.cos(a) * 12, z + Math.sin(a) * 7, 2.4, 2, 1.8, 14 + Math.sin(a) * 11);
     }
   }
+  flourish(b, lm);
   const face = unscaled(x, z + d / 2 + 1);
   if (lm.name === 'The Varsity') {
     placeSign(b.core, 'THE VARSITY', face.x, h + 3, face.z, 0, 22, 4, '#ffffff', '#c8102e', true);

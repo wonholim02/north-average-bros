@@ -355,6 +355,8 @@ function westCampus(b: Builder, markers: Marker[], avoid: Avoid[]): void {
   mark(markers, eighthA, '8th St Apts');
 
   const westVillage = fit(b, -530, -447, 40.9, 28.0, 12, 'brick');
+  b.cyl(true, 'pane', 16, 16, 9, westVillage.x + 10, 8.5, westVillage.z + 4, {}, 16);
+  b.box(true, 'trim', 34, 0.35, 22, westVillage.x, 12.4, westVillage.z);
   note(avoid, westVillage, 28);
   mark(markers, westVillage, 'West Village');
   placeSign(b.core, 'WEST VILLAGE', westVillage.x, 6.4, westVillage.z + 28 / CAMPUS_SCALE / 2 + 1, 0, 9, 1.05, GOLD, NAVY);
@@ -542,6 +544,10 @@ function northEast(b: Builder, markers: Marker[], avoid: Avoid[]): void {
   b.cyl(true, 'trim', 36, 46, 6, mcc.x, 16.2, mcc.z, {}, 16);
   b.cyl(true, 'steel', 18, 34, 4.5, mcc.x, 20.8, mcc.z, {}, 14);
   b.cyl(true, 'gold', 1.2, 3.2, 2.4, mcc.x, 24, mcc.z, {}, 8);
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2;
+    b.box(true, 'trim', 0.7, 18, 0.35, mcc.x + Math.cos(a) * 44, 11, mcc.z + Math.sin(a) * 46, { ry: -a });
+  }
   note(avoid, mcc, 36);
   mark(markers, mcc, 'McCamish');
   placeSign(b.core, 'McCAMISH', mcc.x, 6, mcc.z + 34, 0, 9, 1.3, NAVY, '#f4f7fb');
@@ -563,6 +569,9 @@ function southEast(b: Builder, markers: Marker[], avoid: Avoid[]): void {
   const howell = fit(b, 205, 18, 19.1, 26.1, 12, 'brick');
   const smith = fit(b, 190, 46, 45.9, 26.2, 13, 'brick');
   const brittain = fit(b, 188, -3, 20.0, 26.6, 9, 'brick');
+  b.box(true, 'roof', 22 / CAMPUS_SCALE, 5.5, 28 / CAMPUS_SCALE, brittain.x, 11.6, brittain.z);
+  b.cyl(true, 'brickDark', 1.4, 1.8, 8, brittain.x - 8, 13, brittain.z + 8, {}, 6);
+  b.cyl(true, 'brickDark', 1.4, 1.8, 8, brittain.x + 8, 13, brittain.z - 6, {}, 6);
   b.box(true, 'grass', 36, 0.08, 28, brittain.x, 0.06, brittain.z);
   b.box(true, 'paver', 3, 0.04, 22, brittain.x, 0.1, brittain.z);
   for (const p of [towers, glenn, harrison, howell, smith, brittain]) note(avoid, p, 22);

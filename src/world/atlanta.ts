@@ -676,9 +676,13 @@ function klaus(b: Builder): void {
   const p = A.klaus;
   const w = 46.8 / 0.58;
   const d = 94.2 / 0.58;
-  b.box(true, 'glass', w * 0.46, 26, d, p.x - w * 0.26, 13, p.z, {}, true);
-  b.box(true, 'glass', w * 0.46, 24, d * 0.92, p.x + w * 0.26, 12, p.z, {}, true);
-  b.box(true, 'metal', w * 0.36, 6, 16, p.x, 16, p.z - d * 0.2, {}, true);
+  b.box(true, 'brick', w * 0.4, 22, d * 0.78, p.x - w * 0.28, 11, p.z, {}, true);
+  b.box(true, 'brick', w * 0.4, 20, d * 0.78, p.x + w * 0.28, 10, p.z, {}, true);
+  b.box(true, 'pane', w * 0.18, 16, 22, p.x, 9, p.z, {}, true);
+  const arch = new Mesh(new TorusGeometry(7.5, 0.55, 8, 14, Math.PI), new MeshStandardMaterial({ color: 0xc5d6e2, metalness: 0.45, roughness: 0.22 }));
+  arch.position.set(p.x, 16.5, p.z);
+  b.core.add(arch);
+  b.box(true, 'trim', w * 0.42, 0.4, 4, p.x, 18.2, p.z);
   b.box(true, 'sidewalk', w * 0.4, 0.2, d * 0.3, p.x, 0.2, p.z + d * 0.15);
 }
 
@@ -686,7 +690,8 @@ function crc(b: Builder): void {
   const p = A.crc;
   const w = 92 / 0.58;
   const d = 65.7 / 0.58;
-  b.box(true, 'metal', w, 20, d, p.x, 10, p.z, {}, true);
+  b.box(true, 'glass', w, 18, d, p.x, 9, p.z, {}, true);
+  b.box(true, 'water', w * 0.34, 0.35, d * 0.42, p.x + w * 0.18, 4.2, p.z);
   b.box(true, 'glass', w * 0.7, 10, 0.24, p.x, 7, p.z + d / 2);
   b.box(true, 'trim', w + 0.8, 0.5, d + 0.8, p.x, 20.3, p.z);
   placeSign(b.core, 'CRC', p.x, 12, p.z + d / 2 + 0.4, 0, 8, 1.5, '#003057', '#f4f0e6');
@@ -976,6 +981,7 @@ function studentCenter(b: Builder, x: number, z: number): void {
   b.cyl(true, 'steel', 0.08, 0.38, 10, camp.x, 22.2, camp.z, {}, 6);
   b.cyl(true, 'gold', 0.04, 0.08, 1.6, camp.x, 27.6, camp.z, {}, 6);
   b.box(true, 'brick', W, 13, D, x, 6.5, z, {}, true);
+  b.box(true, 'pane', 22, 16, 14, x + 6, 8, z - 2);
   b.box(true, 'concrete', W + 1.2, 0.4, D + 1.2, x, 13.2, z);
   b.box(true, 'pane', W * 0.62, 2.8, 0.16, x, 2.1, z + D / 2);
   b.box(true, 'pane', W * 0.5, 1.15, 0.12, x, 6.2, z + D / 2);
