@@ -806,14 +806,16 @@ function waterMaterial(): ShaderMaterial {
         float fres = pow(1.0 - clamp(dot(viewDir, normalize(vNormal)), 0.0, 1.0), 2.4);
         float rip = sin(vUv.x * 1.8 - time * 0.22) * sin(vUv.y * 1.3 + time * 0.13);
         rip = rip * 0.5 + 0.5;
-        vec3 deep = vec3(0.05, 0.13, 0.07);
-        vec3 mid = vec3(0.16, 0.24, 0.12);
-        vec3 sky = vec3(0.62, 0.72, 0.74);
-        vec3 col = mix(deep, mid, rip * 0.28);
-        col = mix(col, sky, fres * 0.42);
-        float shore = smoothstep(0.47, 0.5, abs(vUv.y - 0.5));
-        col = mix(col, vec3(0.45, 0.42, 0.30), shore * 0.25);
-        gl_FragColor = vec4(col, 0.94);
+        vec3 deep = vec3(0.12, 0.36, 0.32);
+        vec3 mid = vec3(0.28, 0.58, 0.48);
+        vec3 sky = vec3(0.78, 0.88, 0.92);
+        vec3 col = mix(deep, mid, 0.42 + rip * 0.4);
+        col = mix(col, sky, fres * 0.7);
+        float spec = pow(clamp(rip * fres, 0.0, 1.0), 6.0);
+        col += vec3(0.9, 0.95, 0.92) * spec * 0.55;
+        float shore = smoothstep(0.40, 0.5, abs(vUv.y - 0.5));
+        col = mix(col, vec3(0.86, 0.91, 0.86), shore * 0.8);
+        gl_FragColor = vec4(col, 0.96);
       }
     `,
   });
@@ -922,15 +924,14 @@ function dressRiverBanks(b: Builder): void {
   samples.forEach((p, i) => {
     if (onBridge(p.x, p.z)) return;
     for (const sign of [-1, 1]) {
-      for (let row = 0; row < 4; row++) {
-        if ((i + row) % 2 === 1 && row > 0) continue;
-        const extra = 10 + row * 16 + ((i * 5 + row * 3) % 7);
-        const sway = Math.sin(p.dist * 0.2 + row) * 4;
+      for (let row = 0; row < 6; row++) {
+        const extra = 8 + row * 11 + ((i * 3 + row) % 5);
+        const sway = Math.sin(p.dist * 0.2 + row) * 5;
         pines.push({
           x: p.x + p.nx * sign * (p.half + extra) + p.tx * sway,
           z: p.z + p.nz * sign * (p.half + extra) + p.tz * sway,
-          s: 0.85 + ((i + row) % 4) * 0.18,
-          pine: (i + row) % 3 !== 0,
+          s: row === 0 ? 0.32 + (i % 3) * 0.06 : 0.7 + ((i + row) % 5) * 0.16,
+          pine: row === 0 ? false : (i + row) % 3 !== 0,
         });
       }
     }
