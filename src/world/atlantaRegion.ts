@@ -30,85 +30,238 @@ const GOLD = '#f0d78c';
 const HORIZON = new Color('#d5e0ea');
 const GRASS = new Color('#3d5a34');
 
-/** Compact metres. Clockwise, city inside. Chattahoochee on the N/W, Yellow and South rivers on the E/S. */
+/** Compact metres. Clockwise, city inside. Control points only; the mesh meanders between them. */
 export const RIVER: [number, number][] = [
-  [1500, -1780],
-  [980, -1700],
-  [420, -1740],
-  [-40, -1660],
-  [-420, -1480],
-  [-820, -1180],
-  [-1240, -720],
-  [-1480, -180],
-  [-1520, 420],
-  [-1360, 980],
-  [-860, 1520],
-  [-160, 1780],
-  [560, 1840],
-  [1180, 1620],
-  [1680, 1040],
-  [1900, 360],
-  [1920, -280],
-  [1760, -900],
-  [1640, -1460],
-  [1500, -1780],
+  [1580, -1680],
+  [1380, -1860],
+  [1160, -1700],
+  [960, -1840],
+  [740, -1660],
+  [520, -1820],
+  [300, -1680],
+  [80, -1800],
+  [-140, -1640],
+  [-360, -1780],
+  [-580, -1600],
+  [-800, -1720],
+  [-1020, -1500],
+  [-1180, -1280],
+  [-1320, -1040],
+  [-1460, -800],
+  [-1520, -520],
+  [-1580, -220],
+  [-1500, 80],
+  [-1560, 360],
+  [-1460, 640],
+  [-1320, 900],
+  [-1120, 1180],
+  [-900, 1420],
+  [-640, 1600],
+  [-360, 1740],
+  [-80, 1680],
+  [200, 1820],
+  [480, 1720],
+  [760, 1840],
+  [1040, 1700],
+  [1280, 1560],
+  [1500, 1320],
+  [1680, 1060],
+  [1820, 760],
+  [1900, 440],
+  [1840, 120],
+  [1920, -180],
+  [1800, -480],
+  [1860, -820],
+  [1720, -1120],
+  [1760, -1420],
+  [1580, -1680],
 ];
-const RIVER_HALF = 78;
-const LAKE = { x: 1380, z: -1960, r: 260 };
+const LAKE = { x: 1380, z: -1960, r: 280 };
 const CREEK: [number, number][] = [
-  [1200, -360],
-  [760, -460],
-  [280, -640],
-  [-180, -920],
-  [-760, -1220],
+  [1180, -280],
+  [980, -420],
+  [760, -520],
+  [520, -640],
+  [280, -760],
+  [40, -900],
+  [-200, -1040],
+  [-440, -1160],
+  [-680, -1280],
 ];
 
-function closestBank(pts: [number, number][], x: number, z: number): { d: number; x: number; z: number; nx: number; nz: number } {
-  let best = { d: Infinity, x, z, nx: 0, nz: 1 };
-  for (let i = 0; i < pts.length - 1; i++) {
-    const ax = pts[i][0];
-    const az = pts[i][1];
-    const bx = pts[i + 1][0];
-    const bz = pts[i + 1][1];
-    const dx = bx - ax;
-    const dz = bz - az;
+type RiverSample = {
+  x: number;
+  z: number;
+  nx: number;
+  nz: number;
+  tx: number;
+  tz: number;
+  half: number;
+  dist: number;
+};
+
+type RiverBridge = {
+  name: string;
+  x: number;
+  z: number;
+  nx: number;
+  nz: number;
+  len: number;
+  wid: number;
+};
+
+let riverCache: RiverSample[] | null = null;
+let bridgeCache: RiverBridge[] | null = null;
+
+function smoothClosed(src: [number, number][], step: number, meander: number): RiverSample[] {
+  const ring = src.slice(0, -1);
+  const dense: [number, number][] = [];
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i];
+    const b = ring[(i + 1) % ring.length];
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const steps = Math.max(1, Math.round(len / step));
+    for (let s = 0; s < steps; s++) {
+      const t = s / steps;
+      dense.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+    }
+  }
+  const arcAt = [0];
+  for (let i = 1; i < dense.length; i++) {
+    arcAt.push(arcAt[i - 1] + Math.hypot(dense[i][0] - dense[i - 1][0], dense[i][1] - dense[i - 1][1]));
+  }
+  const waved = dense.map((p, i) => {
+    const prev = dense[(i - 1 + dense.length) % dense.length];
+    const next = dense[(i + 1) % dense.length];
+    let dx = next[0] - prev[0];
+    let dz = next[1] - prev[1];
+    const len = Math.hypot(dx, dz) || 1;
+    const nx = dz / len;
+    const nz = -dx / len;
+    const arc = arcAt[i];
+    const bend =
+      Math.sin(arc * 0.018) * meander +
+      Math.sin(arc * 0.046 + 0.7) * meander * 0.55 +
+      Math.sin(arc * 0.011 + 1.4) * meander * 0.35;
+    return [p[0] + nx * bend, p[1] + nz * bend] as [number, number];
+  });
+  const out: RiverSample[] = [];
+  let dist = 0;
+  for (let i = 0; i < waved.length; i++) {
+    const prev = waved[(i - 1 + waved.length) % waved.length];
+    const next = waved[(i + 1) % waved.length];
+    let dx = next[0] - prev[0];
+    let dz = next[1] - prev[1];
+    const len = Math.hypot(dx, dz) || 1;
+    dx /= len;
+    dz /= len;
+    if (i > 0) dist += Math.hypot(waved[i][0] - waved[i - 1][0], waved[i][1] - waved[i - 1][1]);
+    const half = 118 + Math.sin(dist * 0.02 + 0.5) * 36 + Math.sin(dist * 0.049) * 16;
+    out.push({
+      x: waved[i][0],
+      z: waved[i][1],
+      nx: dz,
+      nz: -dx,
+      tx: dx,
+      tz: dz,
+      half: Math.max(88, half),
+      dist,
+    });
+  }
+  return out;
+}
+
+function riverSamples(): RiverSample[] {
+  if (!riverCache) riverCache = smoothClosed(RIVER, 26, 62);
+  return riverCache;
+}
+
+function riverBridges(): RiverBridge[] {
+  if (bridgeCache) return bridgeCache;
+  const pts = riverSamples();
+  const want: [string, number, number][] = [
+    ['I-75', -1380, -620],
+    ['I-285', -1100, -1240],
+    ['GA-400', 220, -1720],
+    ['I-85', 1080, -1760],
+  ];
+  bridgeCache = want.map(([name, x, z]) => {
+    let best = pts[0];
+    let bd = Infinity;
+    for (const p of pts) {
+      const d = Math.hypot(p.x - x, p.z - z);
+      if (d < bd) {
+        bd = d;
+        best = p;
+      }
+    }
+    return { name, x: best.x, z: best.z, nx: best.nx, nz: best.nz, len: best.half * 2 + 120, wid: 18 };
+  });
+  return bridgeCache;
+}
+
+function onBridge(x: number, z: number): boolean {
+  for (const bridge of riverBridges()) {
+    const dx = x - bridge.x;
+    const dz = z - bridge.z;
+    const across = dx * bridge.nx + dz * bridge.nz;
+    const along = dx * bridge.nz - dz * bridge.nx;
+    if (Math.abs(across) < bridge.len * 0.5 && Math.abs(along) < bridge.wid * 0.55) return true;
+  }
+  return false;
+}
+
+function closestBank(x: number, z: number): { d: number; x: number; z: number; nx: number; nz: number; half: number } {
+  const pts = riverSamples();
+  let best = { d: Infinity, x, z, nx: 0, nz: 1, half: 70 };
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i];
+    const b = pts[(i + 1) % pts.length];
+    const dx = b.x - a.x;
+    const dz = b.z - a.z;
     const len2 = dx * dx + dz * dz || 1;
-    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / len2));
-    const px = ax + dx * t;
-    const pz = az + dz * t;
+    const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / len2));
+    const px = a.x + dx * t;
+    const pz = a.z + dz * t;
     const dist = Math.hypot(x - px, z - pz);
     if (dist < best.d) {
-      const len = Math.hypot(dx, dz) || 1;
-      best = { d: dist, x: px, z: pz, nx: dz / len, nz: -dx / len };
+      best = { d: dist, x: px, z: pz, nx: a.nx, nz: a.nz, half: a.half + (b.half - a.half) * t };
     }
   }
   return best;
 }
 
 function insideRing(x: number, z: number): boolean {
+  const pts = riverSamples();
   let c = false;
-  for (let i = 0, j = RIVER.length - 1; i < RIVER.length; j = i++) {
-    const xi = RIVER[i][0];
-    const zi = RIVER[i][1];
-    const xj = RIVER[j][0];
-    const zj = RIVER[j][1];
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const xi = pts[i].x;
+    const zi = pts[i].z;
+    const xj = pts[j].x;
+    const zj = pts[j].z;
     if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / ((zj - zi) || 1e-6) + xi) c = !c;
   }
   return c;
 }
 
-/** Pull a play-space point out of the perimeter river or Lake Lanier. */
+function lakeRadius(angle: number): number {
+  return LAKE.r * (0.78 + 0.14 * Math.sin(angle * 3) + 0.08 * Math.sin(angle * 5 + 1.1) + 0.05 * Math.cos(angle * 2));
+}
+
+/** Pull a play-space point out of the perimeter river or Lake Lanier. Bridges stay dry. */
 export function pullFromRiver(x: number, z: number): { x: number; z: number } | null {
+  if (onBridge(x, z)) return null;
   const ldx = x - LAKE.x;
   const ldz = z - LAKE.z;
   const ld = Math.hypot(ldx, ldz);
-  if (ld < LAKE.r - 4) {
-    const scale = (LAKE.r + 8) / (ld || 1);
+  const shore = lakeRadius(Math.atan2(ldz, ldx));
+  if (ld < shore - 6) {
+    const scale = (shore + 10) / (ld || 1);
     return { x: LAKE.x + ldx * scale, z: LAKE.z + ldz * scale };
   }
-  const hit = closestBank(RIVER, x, z);
-  if (!insideRing(x, z) || hit.d < RIVER_HALF) {
-    const dist = RIVER_HALF + 12;
+  const hit = closestBank(x, z);
+  if (!insideRing(x, z) || hit.d < hit.half) {
+    const dist = hit.half + 14;
     return { x: hit.x + hit.nx * dist, z: hit.z + hit.nz * dist };
   }
   return null;
@@ -589,8 +742,11 @@ function stamp(mesh: InstancedMesh, i: number, x: number, y: number, z: number, 
 }
 
 function inWater(x: number, z: number): boolean {
-  if (Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r + 20) return true;
-  return closestBank(RIVER, x, z).d < RIVER_HALF + 18;
+  const ldx = x - LAKE.x;
+  const ldz = z - LAKE.z;
+  if (Math.hypot(ldx, ldz) < lakeRadius(Math.atan2(ldz, ldx)) + 16) return true;
+  const hit = closestBank(x, z);
+  return hit.d < hit.half + 22;
 }
 
 function blocked(x: number, z: number): boolean {
@@ -599,30 +755,22 @@ function blocked(x: number, z: number): boolean {
   return LANDMARKS.some((lm) => Math.hypot(lm.x - x, lm.z - z) < Math.max(lm.w, lm.d) * 0.65 + 8);
 }
 
-function appendRibbon(pos: number[], uv: number[], idx: number[], pts: [number, number][], half: number): void {
+function pushVert(pos: number[], uv: number[], col: number[] | null, x: number, y: number, z: number, u: number, v: number, color?: [number, number, number]): void {
+  pos.push(x / S, y, z / S);
+  uv.push(u, v);
+  if (col && color) col.push(color[0], color[1], color[2]);
+}
+
+function addStrip(pos: number[], uv: number[], idx: number[], col: number[] | null, rows: { x: number; y: number; z: number; u: number; v: number; c?: [number, number, number] }[][]): void {
   const base = pos.length / 3;
-  let dist = 0;
-  const cols = 4;
-  for (let i = 0; i < pts.length; i++) {
-    const prev = pts[Math.max(0, i - 1)];
-    const next = pts[Math.min(pts.length - 1, i + 1)];
-    const dx = next[0] - prev[0];
-    const dz = next[1] - prev[1];
-    const len = Math.hypot(dx, dz) || 1;
-    const nx = dz / len;
-    const nz = -dx / len;
-    if (i > 0) dist += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
-    const offsets = [-1, -0.62, 0.62, 1];
-    offsets.forEach((side, k) => {
-      const bank = Math.abs(side) > 0.8;
-      pos.push((pts[i][0] + nx * half * side) / S, bank ? 0.9 : 0.35, (pts[i][1] + nz * half * side) / S);
-      uv.push(dist / 36, k / (cols - 1));
-    });
-    if (i === 0) continue;
-    const row = base + i * cols;
-    const prevRow = row - cols;
+  const cols = rows[0].length;
+  rows.forEach((row) => {
+    for (const vert of row) pushVert(pos, uv, col, vert.x, vert.y, vert.z, vert.u, vert.v, vert.c);
+  });
+  for (let i = 0; i < rows.length - 1; i++) {
     for (let k = 0; k < cols - 1; k++) {
-      idx.push(prevRow + k, row + k, prevRow + k + 1, row + k, row + k + 1, prevRow + k + 1);
+      const a = base + i * cols + k;
+      idx.push(a, a + cols, a + 1, a + cols, a + cols + 1, a + 1);
     }
   }
 }
@@ -635,48 +783,227 @@ function waterMaterial(): ShaderMaterial {
     uniforms: { time: { value: 0 } },
     vertexShader: `
       varying vec2 vUv;
+      varying vec3 vWorld;
+      varying vec3 vNormal;
       void main() {
         vUv = uv;
         vec3 p = position;
-        float bank = smoothstep(0.18, 0.42, abs(uv.y - 0.5));
-        p.y += sin(position.x * 0.045 + position.z * 0.03) * (1.0 - bank) * 0.18;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+        float wave = sin(uv.x * 1.6 + uv.y * 2.2) * 0.08 + sin(uv.x * 0.7 - uv.y * 1.1) * 0.05;
+        p.y += wave;
+        vec4 world = modelMatrix * vec4(p, 1.0);
+        vWorld = world.xyz;
+        vNormal = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * world;
       }
     `,
     fragmentShader: `
       uniform float time;
       varying vec2 vUv;
+      varying vec3 vWorld;
+      varying vec3 vNormal;
       void main() {
-        float flow = sin(vUv.x * 28.0 - time * 1.6) * 0.5 + 0.5;
-        float across = abs(vUv.y - 0.5);
-        float foam = smoothstep(0.28, 0.46, across);
-        vec3 deep = vec3(0.05, 0.28, 0.34);
-        vec3 mid = vec3(0.16, 0.52, 0.5);
-        vec3 col = mix(deep, mid, flow * 0.55);
-        col = mix(col, vec3(0.78, 0.86, 0.78), foam);
-        float alpha = mix(0.9, 1.0, foam);
-        gl_FragColor = vec4(col, alpha);
+        vec3 viewDir = normalize(cameraPosition - vWorld);
+        float fres = pow(1.0 - clamp(dot(viewDir, normalize(vNormal)), 0.0, 1.0), 2.4);
+        float rip = sin(vUv.x * 1.8 - time * 0.22) * sin(vUv.y * 1.3 + time * 0.13);
+        rip = rip * 0.5 + 0.5;
+        vec3 deep = vec3(0.05, 0.13, 0.07);
+        vec3 mid = vec3(0.16, 0.24, 0.12);
+        vec3 sky = vec3(0.62, 0.72, 0.74);
+        vec3 col = mix(deep, mid, rip * 0.28);
+        col = mix(col, sky, fres * 0.42);
+        float shore = smoothstep(0.47, 0.5, abs(vUv.y - 0.5));
+        col = mix(col, vec3(0.45, 0.42, 0.30), shore * 0.25);
+        gl_FragColor = vec4(col, 0.94);
       }
     `,
   });
+}
+
+function channelRibbon(pos: number[], uv: number[], idx: number[], samples: { x: number; z: number; nx: number; nz: number; half: number; dist: number }[], closed: boolean): void {
+  const rows: { x: number; y: number; z: number; u: number; v: number }[][] = [];
+  const last = closed ? samples.length : samples.length;
+  for (let i = 0; i < last; i++) {
+    const p = samples[i % samples.length];
+    const sides = [-0.92, 0, 0.92];
+    rows.push(sides.map((side, k) => ({
+      x: p.x + p.nx * p.half * side,
+      y: side === 0 ? 0.16 : 0.28,
+      z: p.z + p.nz * p.half * side,
+      u: p.dist / 80,
+      v: k / 2,
+    })));
+  }
+  if (closed) rows.push(rows[0].map((v) => ({ ...v })));
+  addStrip(pos, uv, idx, null, rows);
+}
+
+const MUD: [number, number, number] = [0.22, 0.16, 0.09];
+const SAND: [number, number, number] = [0.34, 0.27, 0.16];
+const BANK: [number, number, number] = [0.16, 0.24, 0.11];
+
+function bankRibbon(pos: number[], uv: number[], idx: number[], col: number[], samples: RiverSample[], sign: number): void {
+  const rows: { x: number; y: number; z: number; u: number; v: number; c: [number, number, number] }[][] = [];
+  const n = samples.length;
+  const reach = sign > 0 ? [4, 28, 62, 110] : [4, 22, 46, 72];
+  for (let i = 0; i <= n; i++) {
+    const p = samples[i % n];
+    const roll = Math.sin(p.dist * 0.03 + sign) * 0.45;
+    rows.push(reach.map((extra, k) => ({
+      x: p.x + p.nx * sign * (p.half + extra),
+      y: [0.22, 0.7, 1.35, 2.1 + Math.sin(p.dist * 0.02) * 0.7][k] + roll * (extra / 90),
+      z: p.z + p.nz * sign * (p.half + extra),
+      u: p.dist / 40,
+      v: k / 3,
+      c: [MUD, SAND, BANK, BANK][k],
+    })));
+  }
+  addStrip(pos, uv, idx, col, rows);
+}
+
+function openChannel(src: [number, number][]): RiverSample[] {
+  const dense: [number, number][] = [];
+  for (let i = 0; i < src.length - 1; i++) {
+    const a = src[i];
+    const b = src[i + 1];
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const steps = Math.max(1, Math.round(len / 18));
+    for (let s = 0; s < steps; s++) {
+      const t = s / steps;
+      dense.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+    }
+  }
+  dense.push(src[src.length - 1]);
+  const out: RiverSample[] = [];
+  let dist = 0;
+  for (let i = 0; i < dense.length; i++) {
+    const prev = dense[Math.max(0, i - 1)];
+    const next = dense[Math.min(dense.length - 1, i + 1)];
+    let dx = next[0] - prev[0];
+    let dz = next[1] - prev[1];
+    const len = Math.hypot(dx, dz) || 1;
+    dx /= len;
+    dz /= len;
+    if (i > 0) dist += Math.hypot(dense[i][0] - dense[i - 1][0], dense[i][1] - dense[i - 1][1]);
+    const nx = dz;
+    const nz = -dx;
+    const bend = Math.sin(dist * 0.04) * 14;
+    out.push({
+      x: dense[i][0] + nx * bend,
+      z: dense[i][1] + nz * bend,
+      nx,
+      nz,
+      tx: dx,
+      tz: dz,
+      half: 14 + Math.sin(dist * 0.07) * 4,
+      dist,
+    });
+  }
+  return out;
+}
+
+function lakeFan(pos: number[], uv: number[], idx: number[]): void {
+  const base = pos.length / 3;
+  const segs = 48;
+  pos.push(LAKE.x / S, 0.2, LAKE.z / S);
+  uv.push(0, 0.5);
+  for (let i = 0; i <= segs; i++) {
+    const a = (i / segs) * Math.PI * 2;
+    const r = lakeRadius(a);
+    pos.push((LAKE.x + Math.cos(a) * r) / S, 0.24, (LAKE.z + Math.sin(a) * r) / S);
+    uv.push(i / 6, 0.5);
+  }
+  for (let i = 0; i < segs; i++) idx.push(base, base + 1 + i, base + 2 + i);
+}
+
+function dressRiverBanks(b: Builder): void {
+  const samples = riverSamples();
+  const pines: { x: number; z: number; s: number; pine: boolean }[] = [];
+  const rocks: { x: number; z: number; s: number }[] = [];
+  samples.forEach((p, i) => {
+    if (onBridge(p.x, p.z)) return;
+    for (const sign of [-1, 1]) {
+      for (let row = 0; row < 4; row++) {
+        if ((i + row) % 2 === 1 && row > 0) continue;
+        const extra = 10 + row * 16 + ((i * 5 + row * 3) % 7);
+        const sway = Math.sin(p.dist * 0.2 + row) * 4;
+        pines.push({
+          x: p.x + p.nx * sign * (p.half + extra) + p.tx * sway,
+          z: p.z + p.nz * sign * (p.half + extra) + p.tz * sway,
+          s: 0.85 + ((i + row) % 4) * 0.18,
+          pine: (i + row) % 3 !== 0,
+        });
+      }
+    }
+    if (i % 3 === 0) {
+      const shoal = (i % 2 ? 1 : -1) * p.half * 0.55;
+      rocks.push({ x: p.x + p.nx * shoal, z: p.z + p.nz * shoal, s: 1.4 + (i % 5) * 0.35 });
+      rocks.push({ x: p.x + p.nx * (p.half + 4), z: p.z + p.nz * (p.half + 4), s: 1.1 + (i % 4) * 0.4 });
+    }
+  });
+  const hardwood = pines.filter((t) => !t.pine);
+  const conifer = pines.filter((t) => t.pine);
+  const pineMesh = new InstancedMesh(new ConeGeometry(2.4, 13, 6), new MeshStandardMaterial({ color: 0x1d3a24, roughness: 1 }), Math.max(1, conifer.length));
+  conifer.forEach((t, i) => stamp(pineMesh, i, t.x, 6.2 * t.s, t.z, t.s, t.s, t.s));
+  pineMesh.frustumCulled = false;
+  b.core.add(pineMesh);
+  const oakMesh = new InstancedMesh(new SphereGeometry(3.1, 6, 5), new MeshStandardMaterial({ color: 0x2c4a28, roughness: 1 }), Math.max(1, hardwood.length));
+  hardwood.forEach((t, i) => stamp(oakMesh, i, t.x, 4.2 * t.s, t.z, t.s * 1.15, t.s * 0.7, t.s * 1.15));
+  oakMesh.frustumCulled = false;
+  b.core.add(oakMesh);
+  const rockMesh = new InstancedMesh(new SphereGeometry(1, 5, 4), new MeshStandardMaterial({ color: 0x6e675c, roughness: 0.95, flatShading: true }), Math.max(1, rocks.length));
+  rocks.forEach((r, i) => stamp(rockMesh, i, r.x, 0.45 * r.s, r.z, r.s, r.s * 0.45, r.s * 0.8));
+  rockMesh.frustumCulled = false;
+  b.core.add(rockMesh);
+
+  for (const bridge of riverBridges()) {
+    const yaw = Math.atan2(bridge.nx, bridge.nz);
+    const center = unscaled(bridge.x, bridge.z);
+    b.box(true, 'concrete', bridge.wid / S, 0.85, bridge.len / S, center.x, 5.6, center.z, { ry: yaw });
+    b.box(true, 'trim', 0.45 / S, 1.05, bridge.len / S, center.x + bridge.nz * (bridge.wid / 2) / S, 6.3, center.z - bridge.nx * (bridge.wid / 2) / S, { ry: yaw });
+    b.box(true, 'trim', 0.45 / S, 1.05, bridge.len / S, center.x - bridge.nz * (bridge.wid / 2) / S, 6.3, center.z + bridge.nx * (bridge.wid / 2) / S, { ry: yaw });
+    for (const pier of [-0.28, 0, 0.28]) {
+      const px = bridge.x + bridge.nx * bridge.len * pier;
+      const pz = bridge.z + bridge.nz * bridge.len * pier;
+      const at = unscaled(px, pz);
+      b.cyl(true, 'concrete', 2.4 / S, 3.1 / S, 5.6, at.x, 2.8, at.z, {}, 7);
+    }
+    for (const end of [-1, 1]) {
+      const bx = bridge.x + bridge.nx * end * (bridge.len * 0.48);
+      const bz = bridge.z + bridge.nz * end * (bridge.len * 0.48);
+      const at = unscaled(bx, bz);
+      b.box(true, 'concrete', (bridge.wid + 2) / S, 1.5, 1.4 / S, at.x, 0.8, at.z, { ry: yaw }, true);
+    }
+    const signAt = unscaled(bridge.x - bridge.nx * (bridge.len * 0.5 + 18), bridge.z - bridge.nz * (bridge.len * 0.5 + 18));
+    placeSign(b.core, bridge.name, signAt.x, 3.2, signAt.z, yaw, 10, 2.2, '#14301f', '#e7e2d4');
+  }
+
+  for (let i = 0; i < 3; i++) {
+    const a = 0.4 + i * 1.7;
+    const r = lakeRadius(a) * 0.96;
+    const sx = LAKE.x + Math.cos(a) * r;
+    const sz = LAKE.z + Math.sin(a) * r;
+    const inward = Math.atan2(-Math.sin(a), -Math.cos(a));
+    box(b, 'roof', sx, sz, 3.2, 16, 0.35, 0.45);
+    box(b, i % 2 ? 'trim' : 'brickDark', sx - Math.cos(a) * 10, sz - Math.sin(a) * 10, 2.4, 6.5, 0.7, 0.5);
+    void inward;
+  }
 }
 
 function buildWater(b: Builder): ShaderMaterial {
   const pos: number[] = [];
   const uv: number[] = [];
   const idx: number[] = [];
-  appendRibbon(pos, uv, idx, RIVER, RIVER_HALF);
-  appendRibbon(pos, uv, idx, CREEK, 22);
-  const lakeBase = pos.length / 3;
-  const lakeSegs = 28;
-  pos.push(LAKE.x / S, 0.35, LAKE.z / S);
-  uv.push(0, 0.5);
-  for (let i = 0; i <= lakeSegs; i++) {
-    const a = (i / lakeSegs) * Math.PI * 2;
-    pos.push((LAKE.x + Math.cos(a) * LAKE.r) / S, 0.55, (LAKE.z + Math.sin(a) * LAKE.r) / S);
-    uv.push(i / 4, i % 2 === 0 ? 0.08 : 0.92);
-  }
-  for (let i = 0; i < lakeSegs; i++) idx.push(lakeBase, lakeBase + 1 + i, lakeBase + 2 + i);
+  const bankPos: number[] = [];
+  const bankUv: number[] = [];
+  const bankIdx: number[] = [];
+  const bankCol: number[] = [];
+  const samples = riverSamples();
+  channelRibbon(pos, uv, idx, samples, true);
+  const creek = openChannel(CREEK);
+  channelRibbon(pos, uv, idx, creek, false);
+  bankRibbon(bankPos, bankUv, bankIdx, bankCol, samples, -1);
+  bankRibbon(bankPos, bankUv, bankIdx, bankCol, samples, 1);
+  lakeFan(pos, uv, idx);
   const geo = new BufferGeometry();
   geo.setAttribute('position', new Float32BufferAttribute(pos, 3));
   geo.setAttribute('uv', new Float32BufferAttribute(uv, 2));
@@ -685,10 +1012,22 @@ function buildWater(b: Builder): ShaderMaterial {
   const mat = waterMaterial();
   const mesh = new Mesh(geo, mat);
   mesh.frustumCulled = false;
-  mesh.receiveShadow = true;
   mesh.matrixAutoUpdate = false;
   mesh.updateMatrix();
   b.core.add(mesh);
+  const banks = new BufferGeometry();
+  banks.setAttribute('position', new Float32BufferAttribute(bankPos, 3));
+  banks.setAttribute('uv', new Float32BufferAttribute(bankUv, 2));
+  banks.setAttribute('color', new Float32BufferAttribute(bankCol, 3));
+  banks.setIndex(bankIdx);
+  banks.computeVertexNormals();
+  const bankMesh = new Mesh(banks, new MeshStandardMaterial({ vertexColors: true, roughness: 0.96, metalness: 0, side: DoubleSide }));
+  bankMesh.frustumCulled = false;
+  bankMesh.receiveShadow = true;
+  bankMesh.matrixAutoUpdate = false;
+  bankMesh.updateMatrix();
+  b.core.add(bankMesh);
+  dressRiverBanks(b);
   b.tickers.push((dt) => {
     mat.uniforms.time.value += dt;
   });
@@ -815,14 +1154,32 @@ export function buildAtlantaRegion(b: Builder, roads: RoadLine[], plots: Plot[],
     const p = unscaled(x, z);
     return { x: p.x, z: p.z };
   });
-  plots.push({ x: 0, z: 0, w: (RIVER_HALF * 2) / S, d: 20, kind: 'water', poly: worldRing(RIVER) });
+  plots.push({
+    x: 0,
+    z: 0,
+    w: 140 / S,
+    d: 20,
+    kind: 'water',
+    poly: worldRing(riverSamples().filter((_, i) => i % 3 === 0).map((p) => [p.x, p.z] as [number, number])),
+  });
   plots.push({ x: 0, z: 0, w: 44 / S, d: 16, kind: 'water', poly: worldRing(CREEK) });
   const lake = unscaled(LAKE.x, LAKE.z);
   plots.push({ x: lake.x, z: lake.z, w: (LAKE.r * 2) / S, d: (LAKE.r * 2) / S, kind: 'water', round: true });
   const stone = unscaled(1580, 40);
-  const dome = new Mesh(new SphereGeometry(160, 24, 12, 0, Math.PI * 2, 0, Math.PI * 0.42), new MeshStandardMaterial({ color: 0xb7b1a6, roughness: 0.96 }));
-  dome.scale.set(1.35, 0.72, 1.15);
-  dome.position.set(stone.x, 8, stone.z);
+  const domeGeo = new SphereGeometry(170, 28, 18, 0, Math.PI * 2, 0, Math.PI * 0.46);
+  const domePos = domeGeo.attributes.position;
+  for (let i = 0; i < domePos.count; i++) {
+    const x = domePos.getX(i);
+    const y = domePos.getY(i);
+    const z = domePos.getZ(i);
+    const len = Math.hypot(x, y, z) || 1;
+    const n = Math.sin(x * 0.05) * Math.cos(z * 0.04) * 10 + Math.sin(x * 0.16 + z * 0.11) * 5;
+    domePos.setXYZ(i, x + (x / len) * n, y + (y / len) * n * 0.35, z + (z / len) * n);
+  }
+  domeGeo.computeVertexNormals();
+  const dome = new Mesh(domeGeo, new MeshStandardMaterial({ color: 0x6a6662, roughness: 0.98, metalness: 0.04, flatShading: true }));
+  dome.scale.set(1.7, 0.62, 1.35);
+  dome.position.set(stone.x, 2, stone.z);
   dome.castShadow = true;
   b.core.add(dome);
   markers.push({ x: stone.x, z: stone.z, label: 'Stone Mountain', color: GOLD, priority: true });
