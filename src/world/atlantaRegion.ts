@@ -22,6 +22,7 @@ import { CAMPUS_SCALE, unscaled } from './flags';
 import type { Builder } from './geom';
 import type { GtLandmark } from './gtLandmarks';
 import { tree } from './props';
+import { fillDistricts } from './atlantaFill';
 import { addRoad, flat } from './roads';
 import type { Marker, Plot, RoadLine } from './types';
 
@@ -1145,6 +1146,7 @@ export function buildAtlantaRegion(b: Builder, roads: RoadLine[], plots: Plot[],
   canopy(b, trees);
 
   highways(b, roads);
+  fillDistricts(b, roads, (x, z) => !blocked(x, z));
 
   for (const lm of LANDMARKS) {
     const p = unscaled(lm.x, lm.z);
