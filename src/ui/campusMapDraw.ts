@@ -27,6 +27,11 @@ const DISTRICTS = new Set([
   'Buckhead',
   'Duluth',
   'Hartsfield-Jackson ATL',
+  'Chattahoochee River',
+  'Lake Lanier',
+  'Stone Mountain',
+  'Peachtree Creek',
+  'Yellow River',
 ]);
 
 const OFF_CAMPUS = new Set([
@@ -93,6 +98,10 @@ export function drawCampusScene(
   }
 
   for (const plot of state.plots) {
+    if (plot.kind !== 'water') continue;
+    paintWater(ctx, project, scale, plot);
+  }
+  for (const plot of state.plots) {
     if (plot.kind !== 'field') continue;
     paintPlot(ctx, project, scale, plot, 'rgba(74, 140, 78, 0.9)', 'rgba(214, 232, 196, 0.9)');
   }
@@ -100,7 +109,7 @@ export function drawCampusScene(
     traceRoad(ctx, road, project, scale);
   }
   for (const plot of state.plots) {
-    if (plot.kind === 'field') continue;
+    if (plot.kind === 'field' || plot.kind === 'water') continue;
     paintPlot(ctx, project, scale, plot, plot.round ? '#c5bfb4' : '#d9d3c8', '#5c5348');
   }
 
@@ -302,6 +311,40 @@ function traceRoad(
   }
 }
 
+function paintWater(
+  ctx: CanvasRenderingContext2D,
+  project: (x: number, z: number) => { x: number; y: number },
+  scale: number,
+  plot: Plot,
+): void {
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.fillStyle = '#1d6d78';
+  ctx.strokeStyle = '#2f8f98';
+  if (plot.round) {
+    const p = project(plot.x, plot.z);
+    ctx.beginPath();
+    ctx.ellipse(p.x, p.y, (plot.w / 2) * scale, (plot.d / 2) * scale, 0, 0, Math.PI * 2);
+    ctx.fill();
+    return;
+  }
+  const ring = plot.poly;
+  if (!ring || ring.length < 2) {
+    ctx.restore();
+    return;
+  }
+  ctx.beginPath();
+  ring.forEach((v, i) => {
+    const q = project(v.x, v.z);
+    if (i === 0) ctx.moveTo(q.x, q.y);
+    else ctx.lineTo(q.x, q.y);
+  });
+  ctx.lineWidth = Math.max(2.5, plot.w * scale);
+  ctx.stroke();
+  ctx.restore();
+}
+
 function paintPlot(
   ctx: CanvasRenderingContext2D,
   project: (x: number, z: number) => { x: number; y: number },
@@ -351,7 +394,7 @@ export function frameCampus(roads: RoadLine[], plots: Plot[]): MapView {
   let minZ = Infinity;
   let maxZ = -Infinity;
   const take = (x: number, z: number) => {
-    if (Math.abs(x) > 1800 || Math.abs(z) > 1600) return;
+    if (Math.abs(x) > 4200 || Math.abs(z) > 4200) return;
     minX = Math.min(minX, x);
     maxX = Math.max(maxX, x);
     minZ = Math.min(minZ, z);

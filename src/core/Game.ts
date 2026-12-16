@@ -30,6 +30,7 @@ import { CampusActivities } from '../gameplay/campusActivities';
 import { scaleCampusInterior } from '../world/compact';
 import { buildAtlanta } from '../world/atlanta';
 import { buildCalifornia } from '../world/california';
+import { pullFromRiver } from '../world/atlantaRegion';
 import { lastRoadAudit } from '../world/atlanta';
 import { FEATURE_ATLANTA_REGION, FEATURE_BAY_AREA, FEATURE_EXPANDED_WORLD } from '../world/flags';
 import { createProps } from '../world/props';
@@ -561,6 +562,16 @@ export class Game {
   }
 
   private render(dt: number): void {
+    if (FEATURE_ATLANTA_REGION && this.zoneId === 'atlanta' && this.ready) {
+      const wet = this.driven ? this.driven.position() : this.player.position();
+      const bank = pullFromRiver(wet.x, wet.z);
+      if (bank) {
+        if (this.driven) this.driven.place(bank.x, bank.z);
+        else this.player.teleport(bank.x, bank.z);
+        this.note = 'The current is too strong to cross';
+        this.noteT = Math.max(this.noteT, 0.9);
+      }
+    }
     const focus = this.focus();
     this.sun.position.set(focus.x - 48, focus.y + 82, focus.z + 36);
     this.sun.target.position.set(focus.x, focus.y, focus.z);

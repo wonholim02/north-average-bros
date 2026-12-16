@@ -718,6 +718,8 @@ function cityFabric(b: Builder): void {
       if ((ix + iz) % 5 === 0) push(x + 8, z - 6, 28, 8, 18, 0, stone);
     }
   }
+  for (let i = 0; i < 8; i++) push(240 + (i % 4) * 42, -1160 - Math.floor(i / 4) * 38, 16, 11 + (i % 4) * 3, 12, 0, i % 2 ? brick : stone);
+  for (let i = 0; i < 6; i++) push(1088 + (i % 3) * 38, -1020 - Math.floor(i / 3) * 36, 18, 12 + (i % 3) * 2, 14, 0, brick);
   for (let x = 40; x <= 520; x += 48) {
     for (let z = 430; z <= 740; z += 42) {
       const h = (x + z) % 90 < 30 ? 36 + (x % 24) : 12 + (z % 14);
@@ -772,6 +774,7 @@ function cityFabric(b: Builder): void {
 /** Compact Metro Atlanta and the immediate GT edge. Campus geometry is left alone. */
 export function buildAtlantaRegion(b: Builder, roads: RoadLine[], plots: Plot[], markers: Marker[]): void {
   addHorizonGround(b);
+  buildWater(b);
   cityFabric(b);
 
   connector(b);
@@ -807,6 +810,30 @@ export function buildAtlantaRegion(b: Builder, roads: RoadLine[], plots: Plot[],
     const p = unscaled(lm.x, lm.z);
     markers.push({ x: p.x, z: p.z, label: lm.name, color: GOLD, priority: true });
     plots.push({ x: p.x, z: p.z, w: lm.w / S, d: lm.d / S, kind: lm.kind === 'park' || lm.kind === 'quarry' ? 'field' : 'building' });
+  }
+  const worldRing = (pts: [number, number][]) => pts.map(([x, z]) => {
+    const p = unscaled(x, z);
+    return { x: p.x, z: p.z };
+  });
+  plots.push({ x: 0, z: 0, w: (RIVER_HALF * 2) / S, d: 20, kind: 'water', poly: worldRing(RIVER) });
+  plots.push({ x: 0, z: 0, w: 44 / S, d: 16, kind: 'water', poly: worldRing(CREEK) });
+  const lake = unscaled(LAKE.x, LAKE.z);
+  plots.push({ x: lake.x, z: lake.z, w: (LAKE.r * 2) / S, d: (LAKE.r * 2) / S, kind: 'water', round: true });
+  const stone = unscaled(1580, 40);
+  const dome = new Mesh(new SphereGeometry(160, 24, 12, 0, Math.PI * 2, 0, Math.PI * 0.42), new MeshStandardMaterial({ color: 0xb7b1a6, roughness: 0.96 }));
+  dome.scale.set(1.35, 0.72, 1.15);
+  dome.position.set(stone.x, 8, stone.z);
+  dome.castShadow = true;
+  b.core.add(dome);
+  markers.push({ x: stone.x, z: stone.z, label: 'Stone Mountain', color: GOLD, priority: true });
+  for (const [label, x, z] of [
+    ['Chattahoochee River', -900, -400],
+    ['Lake Lanier', LAKE.x, LAKE.z],
+    ['Peachtree Creek', 280, -640],
+    ['Yellow River', 1760, -200],
+  ] as const) {
+    const p = unscaled(x, z);
+    markers.push({ x: p.x, z: p.z, label, color: '#7ec8d4', priority: true });
   }
   for (const [label, x, z] of [
     ['Georgia Tech', -40, -160],

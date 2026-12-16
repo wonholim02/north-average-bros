@@ -80,6 +80,12 @@ export class Tesla {
     return { x: p.x, z: p.z };
   }
 
+  place(x: number, z: number): void {
+    const y = this.body.translation().y;
+    this.body.setTranslation({ x, y, z }, true);
+    this.speed = 0;
+  }
+
   preStep(dt: number, throttle: number, steer: number, brake: boolean): void {
     const maxSteer = 0.52 / (1 + Math.abs(this.speed) * 0.012);
     this.steerAngle += (steer * maxSteer - this.steerAngle) * (1 - Math.exp(-8 * dt));
